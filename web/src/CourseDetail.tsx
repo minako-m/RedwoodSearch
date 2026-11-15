@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react'
-import { type CourseDetail as Detail, fetchCourse, type Meeting, type PrereqStatus, type Section } from './api.ts'
+import {
+  type CourseDetail as Detail,
+  fetchCourse,
+  type Meeting,
+  type PrereqStatus,
+  type Section,
+  type TermSections as Term,
+} from './api.ts'
 import { componentName, formatDate, formatTime, formatUnits } from './format.ts'
+import { planKey, QUARTER_EMOJI, type Quarter, usePlan } from './plan.ts'
+
+// Which course and quarter a section row belongs to, so "+ Add" can put it on the calendar.
+type Context = { course: Detail; term: Term }
 
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; course: Detail }
 
@@ -10,8 +21,6 @@ const PREREQ_BADGES: Record<PrereqStatus, { label: string; className: string }> 
   consent: { label: 'Instructor consent required', className: 'bg-bark-100 text-bark-700' },
   required: { label: 'Has prerequisites', className: 'bg-bark-200 text-bark-800' },
 }
-
-const QUARTER_EMOJI: Record<string, string> = { Autumn: '🍂', Winter: '❄️', Spring: '🌱', Summer: '☀️' }
 
 export function CourseDetail({ subject, code }: { subject: string; code: string }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -50,7 +59,7 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
             <span aria-hidden="true">{QUARTER_EMOJI[term.quarter]} </span>
             {term.term}
           </h3>
-          <TermSections sections={term.sections} />
+          <TermSections context={{ course, term }} />
         </section>
       ))}
     </div>
@@ -60,7 +69,8 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
 // Above this many sections of one kind (e.g. CS 106B's ~60 discussions), show a summary line instead.
 const COLLAPSE_OVER = 3
 
-function TermSections({ sections }: { sections: Section[] }) {
+function TermSections({ context }: { context: Context }) {
+  const { sections } = context.term
   const byComponent = new Map<string, Section[]>()
   for (const section of sections.filter((s) => s.timing !== 'arranged')) {
     byComponent.set(section.component, [...(byComponent.get(section.component) ?? []), section])
@@ -70,9 +80,9 @@ function TermSections({ sections }: { sections: Section[] }) {
     <ul className="mt-2 space-y-1.5">
       {[...byComponent].map(([component, group]) =>
         group.length > COLLAPSE_OVER ? (
-          <CollapsedGroup key={component} component={component} sections={group} />
+          <CollapsedGroup key={component} component={component} sections={group} context={context} />
         ) : (
-          group.map((section) => <SectionRow key={section.class_id} section={section} />)
+          group.map((section) => <SectionRow key={section.class_id} section={section} context={context} />)
         ),
       )}
       {arranged.length > 0 && <ArrangedRow sections={arranged} />}
@@ -80,11 +90,13 @@ function TermSections({ sections }: { sections: Section[] }) {
   )
 }
 
-function CollapsedGroup({ component, sections }: { component: string; sections: Section[] }) {
+function CollapsedGroup({ component, sections, context }: { component: string; sections: Section[]; context: Context }) {
   const [expanded, setExpanded] = useState(false)
-  if (expanded) return sections.map((section) => <SectionRow key={section.class_id} section={section} />)
+  if (expanded)
+    return sections.map((section) => <SectionRow key={section.class_id} section={section} context={context} />)
   return (
-    <li className="flex flex-wrap gap-x-3">
+    <li className="flex flex-wrap items-baseline gap-x-3">
+      <span className="w-16 shrink-0" />
       <span className="w-32 shrink-0 font-semibold text-bark-600">{componentName(component)}</span>
       <button
         type="button"
@@ -97,11 +109,12 @@ function CollapsedGroup({ component, sections }: { component: string; sections: 
   )
 }
 
-function SectionRow({ section }: { section: Section }) {
+function SectionRow({ section, context }: { section: Section; context: Context }) {
   const timed = section.meetings.filter((m) => m.start_minute !== null)
   const instructors = uniqueNames(section.meetings)
   return (
-    <li className="flex flex-wrap gap-x-3">
+    <li className="flex flex-wrap items-baseline gap-x-3">
+      <AddButton section={section} context={context} />
       <span className="w-32 shrink-0 font-semibold text-bark-600">
         {componentName(section.component)} {section.section_number}
       </span>
@@ -121,6 +134,45 @@ function SectionRow({ section }: { section: Section }) {
       )}
       <span className="text-bark-400">{formatUnits(section.units_min, section.units_max)}</span>
     </li>
+  )
+}
+
+function AddButton({ section, context }: { section: Section; context: Context }) {
+  const plan = usePlan()
+  const { course, term } = context
+  const key = planKey(term.term, section)
+  const label = `${course.subject} ${course.code} ${componentName(section.component)} ${section.section_number}`
+  if (plan.has(key)) {
+    return (
+      <button
+        type="button"
+        onClick={() => plan.remove(key)}
+        aria-label={`Remove ${label} from calendar`}
+        className="w-16 shrink-0 cursor-pointer rounded-full bg-redwood-600 px-2 text-xs leading-5 font-bold text-cream hover:bg-redwood-700"
+      >
+        ✓ Added
+      </button>
+    )
+  }
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        plan.add({
+          key,
+          subject: course.subject,
+          code: course.code,
+          title: course.title,
+          term: term.term,
+          quarter: term.quarter as Quarter,
+          section,
+        })
+      }
+      aria-label={`Add ${label} to calendar`}
+      className="w-16 shrink-0 cursor-pointer rounded-full border border-redwood-300 px-2 text-xs leading-5 font-bold text-redwood-700 hover:bg-redwood-50"
+    >
+      + Add
+    </button>
   )
 }
 
@@ -147,7 +199,8 @@ function ArrangedRow({ sections }: { sections: Section[] }) {
   const names = [...new Set(sections.flatMap((s) => uniqueNames(s.meetings)))]
   const shown = names.slice(0, 5)
   return (
-    <li className="flex flex-wrap gap-x-3">
+    <li className="flex flex-wrap items-baseline gap-x-3">
+      <span className="w-16 shrink-0" />
       <span className="w-32 shrink-0 font-semibold text-bark-600">{kinds.join(', ')}</span>
       <span className="text-bark-700">
         By arrangement{names.length > 0 && ` with ${shown.join(', ')}`}

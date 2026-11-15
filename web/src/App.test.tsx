@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import type { CourseDetail, CourseSummary } from './api.ts'
@@ -98,6 +98,8 @@ function mockApi(routes: Record<string, unknown>, status = 200) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
+  window.location.hash = ''
 })
 
 describe('App', () => {
@@ -150,6 +152,58 @@ describe('CourseDetail', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show all 5 sections' }))
     expect(screen.getByText('Discussion 02')).toBeInTheDocument()
     expect(screen.getByText('Discussion 06')).toBeInTheDocument()
+  })
+})
+
+describe('Calendar', () => {
+  it('starts empty and shows an added section on the calendar', async () => {
+    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+
+    // One block per meeting day (Mon, Wed, Fri), plus the entry in the list under the grid.
+    expect(within(calendar).getAllByText('CS 106B')).toHaveLength(4)
+    expect(within(calendar).getByText('1 section')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove CS 106B Lecture 01 from calendar' })).toHaveTextContent('Added')
+    expect(JSON.parse(localStorage.getItem('redwoodsearch.plan.v1') ?? '[]')).toHaveLength(1)
+
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Remove CS 106B Lecture 01' }))
+    expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
+  })
+
+  it('switches quarters', async () => {
+    mockApi({ '/api/courses': COURSES })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: /Winter/ }))
+    expect(screen.getByRole('tab', { name: /Winter/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/Nothing planned for Winter yet/)).toBeInTheDocument()
+  })
+})
+
+describe('Navigation', () => {
+  it('switches to the AI assistant tab, keeping the calendar', async () => {
+    mockApi({ '/api/courses': COURSES })
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: /AI assistant/ }))
+
+    expect(screen.getByRole('region', { name: 'AI assistant' })).toBeInTheDocument()
+    expect(screen.queryByText('Browse courses', { selector: 'h1' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeInTheDocument()
+  })
+
+  it('the assistant says it is not connected yet', async () => {
+    mockApi({ '/api/courses': COURSES })
+    window.location.hash = '#assistant'
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: 'a cognition class' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(screen.getByText('a cognition class')).toBeInTheDocument()
+    expect(screen.getByText(/I'm not connected yet/)).toBeInTheDocument()
   })
 })
 
