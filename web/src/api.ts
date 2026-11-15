@@ -109,8 +109,40 @@ export function checkSchedule(
   })
 }
 
-export function fetchCourses(): Promise<CourseSummary[]> {
-  return getJson('/api/courses', 'courses')
+// Mirrors api/models.py SearchFilters. Every field is optional.
+export type SearchFilters = {
+  query?: string
+  subjects?: string[]
+  quarters?: string[]
+  units_min?: number
+  units_max?: number
+  gers?: string[]
+  no_prerequisites?: boolean
+  max_course_number?: number
+  careers?: string[]
+  days_off?: string[]
+  start_after?: number // minutes since midnight
+  end_before?: number
+}
+
+export type SearchResults = { total: number; page: number; page_size: number; courses: CourseSummary[] }
+
+export function searchCourses(
+  filters: SearchFilters,
+  page: number,
+  pageSize: number,
+  signal?: AbortSignal,
+): Promise<SearchResults> {
+  return getJson('/api/courses/search', 'courses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filters, page, page_size: pageSize }),
+    signal,
+  })
+}
+
+export function fetchSubjects(): Promise<string[]> {
+  return getJson('/api/subjects', 'departments')
 }
 
 export function fetchCourse(subject: string, code: string): Promise<CourseDetail> {

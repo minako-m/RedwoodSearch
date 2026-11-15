@@ -5,8 +5,15 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException
 
 from api import queries
-from api.models import CourseDetail, CourseSummary, ScheduleCheckRequest, ScheduleCheckResponse
+from api.models import (
+    CourseDetail,
+    ScheduleCheckRequest,
+    ScheduleCheckResponse,
+    SearchRequest,
+    SearchResponse,
+)
 from api.schedule import UnknownSections, check_schedule
+from api.search import list_subjects, search_courses
 from db.settings import db_settings
 
 app = FastAPI(title="RedwoodSearch API")
@@ -26,9 +33,16 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/courses")
-def list_courses(conn: Conn) -> list[CourseSummary]:
-    return queries.list_courses(conn)
+@app.post("/api/courses/search")
+def courses_search(request: SearchRequest, conn: Conn) -> SearchResponse:
+    """One page of courses matching structured filters, plus the total match count."""
+    return search_courses(conn, request)
+
+
+@app.get("/api/subjects")
+def subjects(conn: Conn) -> list[str]:
+    """Every department code that has courses, for the department picker."""
+    return list_subjects(conn)
 
 
 @app.get("/api/courses/{subject}/{code}")

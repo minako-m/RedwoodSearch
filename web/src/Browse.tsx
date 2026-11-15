@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react'
+import { type SearchFilters, type SearchResults, searchCourses } from './api.ts'
+import { CourseList } from './CourseList.tsx'
+import { Filters } from './Filters.tsx'
+import { cleaned, isEmpty } from './searchFilters.ts'
+
+const PAGE_SIZE = 20
+const TYPING_DELAY_MS = 300 // while typing a keyword, wait for a pause before searching
+
+type State =
+  | { status: 'loading'; last: SearchResults | null }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; results: SearchResults }
+
+export function Browse() {
+  const [filters, setFilters] = useState<SearchFilters>({})
+  const [page, setPage] = useState(1)
+  const [state, setState] = useState<State>({ status: 'loading', last: null })
+  const top = useRef<HTMLDivElement>(null)
+  const lastQuery = useRef<string | undefined>(undefined)
+
+  // Serialized so the effect re-runs only when what we'd send actually changes.
+  const request = JSON.stringify({ filters: cleaned(filters), page })
+
+  useEffect(() => {
+    const { filters, page } = JSON.parse(request) as { filters: SearchFilters; page: number }
+    const typing = filters.query !== lastQuery.current
+    lastQuery.current = filters.query
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      setState((current) => ({ status: 'loading', last: current.status === 'ready' ? current.results : null }))
+      searchCourses(filters, page, PAGE_SIZE, controller.signal)
+        .then((results) => setState({ status: 'ready', results }))
+        .catch((error: Error) => {
+          if (!controller.signal.aborted) setState({ status: 'error', message: error.message })
+        })
+    }, typing ? TYPING_DELAY_MS : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [request])
+
+  function changeFilters(next: SearchFilters) {
+    setFilters(next)
+    setPage(1)
+  }
+
+  function goTo(next: number) {
+    setPage(next)
+    top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }
+
+  const results = state.status === 'ready' ? state.results : state.status === 'loading' ? state.last : null
+  const pages = results ? Math.max(1, Math.ceil(results.total / PAGE_SIZE)) : 1
+
+  return (
+    <>
+      <div ref={top} className="mb-4 flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-extrabold text-redwood-800">Browse courses</h1>
+        {results && (
+          <span className="rounded-full bg-redwood-50 px-3 py-1 text-sm font-semibold text-redwood-700">
+            {isEmpty(cleaned(filters))
+              ? `${results.total.toLocaleString()} courses offered in 2026–27`
+              : `${results.total.toLocaleString()} ${results.total === 1 ? 'course matches' : 'courses match'}`}
+          </span>
+        )}
+      </div>
+
+      <Filters filters={filters} onChange={changeFilters} />
+
+      {state.status === 'error' && <p className="rounded-2xl bg-bark-100 px-4 py-3 text-bark-800">{state.message}</p>}
+      {!results && state.status === 'loading' && (
+        <p className="animate-pulse text-center text-bark-500">Gathering courses…</p>
+      )}
+      {results && (
+        <div className={state.status === 'loading' ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+          {results.courses.length > 0 ? (
+            <CourseList courses={results.courses} />
+          ) : (
+            <p className="rounded-2xl bg-white px-4 py-8 text-center text-bark-500">
+              No courses match these filters. 🌲 Try removing one.
+            </p>
+          )}
+          {pages > 1 && <Pagination page={results.page} pages={pages} onGo={goTo} />}
+        </div>
+      )}
+    </>
+  )
+}
+
+function Pagination({ page, pages, onGo }: { page: number; pages: number; onGo: (page: number) => void }) {
+  const button =
+    'cursor-pointer rounded-full border border-bark-200 bg-white px-4 py-1.5 text-sm font-bold text-redwood-700 hover:bg-redwood-50 disabled:cursor-default disabled:opacity-40'
+  return (
+    <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-3">
+      <button type="button" className={button} disabled={page <= 1} onClick={() => onGo(page - 1)}>
+        ← Previous
+      </button>
+      <span className="text-sm text-bark-600">
+        Page {page.toLocaleString()} of {pages.toLocaleString()}
+      </span>
+      <button type="button" className={button} disabled={page >= pages} onClick={() => onGo(page + 1)}>
+        Next →
+      </button>
+    </nav>
+  )
+}

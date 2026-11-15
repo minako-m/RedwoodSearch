@@ -7,7 +7,6 @@ from psycopg.rows import dict_row
 
 from api.models import (
     CourseDetail,
-    CourseSummary,
     InstructorOut,
     MeetingOut,
     Prereq,
@@ -20,22 +19,6 @@ DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")  # bit 0 = Monday
 
 def day_names(mask: int) -> list[str]:
     return [name for bit, name in enumerate(DAY_NAMES) if mask & (1 << bit)]
-
-
-def list_courses(conn: psycopg.Connection) -> list[CourseSummary]:
-    rows = conn.cursor(row_factory=dict_row).execute(
-        "SELECT l.subject, l.code, l.title, l.units_min, l.units_max, l.gers, l.career,"
-        "  ARRAY(SELECT q FROM unnest(ARRAY['Autumn', 'Winter', 'Spring', 'Summer'])"
-        "        WITH ORDINALITY AS u(q, i)"
-        "        WHERE q IN (SELECT t.quarter FROM sections s JOIN terms t ON t.id = s.term_id"
-        "                    WHERE s.listing_id = l.id)"
-        "        ORDER BY i) AS terms"
-        " FROM course_listings l"
-        # Catalog order: subject, then course number numerically (CS 9 before CS 106B), then suffix.
-        " ORDER BY l.subject, substring(l.code from '^[0-9]+')::int NULLS FIRST,"
-        "  substring(l.code from '^[0-9]*(.*)$')"
-    )
-    return [CourseSummary(**row) for row in rows]
 
 
 def get_course(conn: psycopg.Connection, subject: str, code: str) -> CourseDetail | None:

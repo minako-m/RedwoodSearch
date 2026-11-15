@@ -1,18 +1,6 @@
 from fastapi.testclient import TestClient
 
 
-def test_list_courses_in_catalog_order(client: TestClient) -> None:
-    response = client.get("/api/courses")
-    assert response.status_code == 200
-    courses = response.json()
-    assert len(courses) == 208
-    cs = [c["code"] for c in courses if c["subject"] == "CS"]
-    assert cs.index("106A") < cs.index("106B") < cs.index("107")
-    cs106b = next(c for c in courses if c["subject"] == "CS" and c["code"] == "106B")
-    assert cs106b["title"] == "Programming Abstractions"
-    assert set(cs106b["terms"]) <= {"Autumn", "Winter", "Spring", "Summer"}
-
-
 def test_course_detail(client: TestClient) -> None:
     response = client.get("/api/courses/CS/161")
     assert response.status_code == 200

@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
-import type { BusyTime, CourseDetail, CourseSummary, ScheduleCheck } from './api.ts'
+import type { BusyTime, CourseDetail, CourseSummary, ScheduleCheck, SearchResults } from './api.ts'
 import { formatTime } from './format.ts'
 
 const COURSES: CourseSummary[] = [
@@ -104,14 +104,32 @@ function fakeCheck({ sections, busy_times }: CheckRequest): ScheduleCheck {
   return { valid: conflicts.length === 0, conflicts, warnings: [], unchecked: [], units_min: 3, units_max: 5 }
 }
 
-function mockApi(routes: Record<string, unknown>, status = 200) {
+type SearchRequest = { filters: Record<string, unknown>; page: number; page_size: number }
+
+// A stand-in for the server's search: always the same courses, with a configurable total.
+function fakeSearch({ page, page_size }: SearchRequest, total = COURSES.length): SearchResults {
+  return { total, page, page_size, courses: COURSES }
+}
+
+function mockApi(routes: Record<string, unknown>, status = 200, searchTotal?: number) {
   const fetch = vi.fn((path: string, init?: RequestInit) => {
+    const sent = init?.body ? JSON.parse(String(init.body)) : null
     const body =
-      path === '/api/schedule/check' ? fakeCheck(JSON.parse(String(init?.body)) as CheckRequest) : (routes[path] ?? null)
+      path === '/api/schedule/check'
+        ? fakeCheck(sent as CheckRequest)
+        : path === '/api/courses/search'
+          ? fakeSearch(sent as SearchRequest, searchTotal)
+          : (routes[path] ?? null)
     return Promise.resolve(new Response(JSON.stringify(body), { status }))
   })
   vi.stubGlobal('fetch', fetch)
   return fetch
+}
+
+// The body of the most recent request to `path`.
+function lastSent<T>(fetch: ReturnType<typeof mockApi>, path: string): T {
+  const call = fetch.mock.calls.filter(([p]) => p === path).at(-1)
+  return JSON.parse(String(call?.[1]?.body)) as T
 }
 
 afterEach(() => {
@@ -123,7 +141,7 @@ afterEach(() => {
 
 describe('App', () => {
   it('lists courses from the API', async () => {
-    mockApi({ '/api/courses': COURSES })
+    mockApi({})
     render(<App />)
     expect(await screen.findByText('Programming Abstractions')).toBeInTheDocument()
     expect(screen.getByText('CS 106B')).toBeInTheDocument()
@@ -138,7 +156,7 @@ describe('App', () => {
   })
 
   it('expands a course to show its details', async () => {
-    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    mockApi({ '/api/courses/CS/106B': DETAIL })
     render(<App />)
     const row = await screen.findByRole('button', { name: /Programming Abstractions/ })
     fireEvent.click(row)
@@ -154,6 +172,83 @@ describe('App', () => {
   })
 })
 
+describe('Search and paging', () => {
+  it('shows the catalog count with no filters, and a match count with filters', async () => {
+    mockApi({}, 200, 8851)
+    render(<App />)
+    expect(await screen.findByText('8,851 courses offered in 2026–27')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'No prerequisites' }))
+    expect(await screen.findByText('8,851 courses match')).toBeInTheDocument()
+  })
+
+  it('sends chip filters and resets to page 1', async () => {
+    const fetch = mockApi({}, 200, 45)
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Next →' }))
+    await waitFor(() => expect(lastSent<SearchRequest>(fetch, '/api/courses/search').page).toBe(2))
+
+    fireEvent.click(screen.getByRole('button', { name: /Winter/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'No prerequisites' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Intro (under 100)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undergrad only' }))
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search')).toEqual({
+        filters: { quarters: ['Winter'], no_prerequisites: true, max_course_number: 99, careers: ['UG'] },
+        page: 1,
+        page_size: 20,
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'No prerequisites' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    await waitFor(() => expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({}))
+  })
+
+  it('searches the typed keyword, trimmed', async () => {
+    const fetch = mockApi({})
+    render(<App />)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search courses' }), { target: { value: '  cognition ' } })
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({ query: 'cognition' }),
+    )
+  })
+
+  it('sends the "More filters" choices', async () => {
+    const fetch = mockApi({ '/api/subjects': ['CS', 'PSYCH'] })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /More filters/ }))
+    fireEvent.change(await screen.findByLabelText('At least units'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('At most units'), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'No Fri' }))
+    fireEvent.click(screen.getByRole('button', { name: 'WAY-SI' }))
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({
+        units_min: 3,
+        units_max: 4,
+        days_off: ['Fri'],
+        gers: ['WAY-SI'],
+      }),
+    )
+  })
+
+  it('pages with Previous/Next and shows where you are', async () => {
+    const fetch = mockApi({}, 200, 45)
+    render(<App />)
+    expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '← Previous' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument()
+    expect(lastSent<SearchRequest>(fetch, '/api/courses/search')).toMatchObject({ page: 2, page_size: 20 })
+  })
+
+  it('has no page controls when everything fits on one page', async () => {
+    mockApi({})
+    render(<App />)
+    await screen.findByText('Programming Abstractions')
+    expect(screen.queryByRole('navigation', { name: 'Pages' })).not.toBeInTheDocument()
+  })
+})
+
 describe('CourseDetail', () => {
   it('collapses many sections of one kind until asked', async () => {
     const lecture = DETAIL.terms[0].sections[0]
@@ -164,7 +259,7 @@ describe('CourseDetail', () => {
       section_number: `0${i + 2}`,
     }))
     const detail = { ...DETAIL, terms: [{ ...DETAIL.terms[0], sections: [lecture, ...discussions] }] }
-    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': detail })
+    mockApi({ '/api/courses/CS/106B': detail })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
 
@@ -176,7 +271,7 @@ describe('CourseDetail', () => {
 
 describe('Calendar', () => {
   it('starts empty and shows an added section on the calendar', async () => {
-    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    mockApi({ '/api/courses/CS/106B': DETAIL })
     render(<App />)
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
     expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
@@ -195,20 +290,19 @@ describe('Calendar', () => {
   })
 
   it('shows the unit total from the checker', async () => {
-    const fetch = mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL })
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
 
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
     expect(await within(calendar).findByText('· 3–5 units')).toBeInTheDocument()
-    const lastCheck = fetch.mock.calls.filter(([path]) => path === '/api/schedule/check').at(-1)
-    const sent = JSON.parse(String(lastCheck?.[1]?.body)) as CheckRequest
+    const sent = lastSent<CheckRequest>(fetch, '/api/schedule/check')
     expect(sent.sections).toEqual([{ term: '2026-2027 Autumn', class_id: 1 }]) // ids only, never times
   })
 
   it('shows no conflict UI on the calendar, even when the checker reports one', async () => {
-    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    mockApi({ '/api/courses/CS/106B': DETAIL })
     localStorage.setItem(
       'redwoodsearch.busy.v1',
       JSON.stringify([{ id: 'gym', label: 'Gym', days: ['Mon'], start_minute: 690, end_minute: 740 }]),
@@ -223,7 +317,7 @@ describe('Calendar', () => {
   })
 
   it('adds a labeled busy time to the calendar', async () => {
-    mockApi({ '/api/courses': COURSES })
+    mockApi({})
     render(<App />)
 
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
@@ -247,7 +341,7 @@ describe('Calendar', () => {
   })
 
   it('switches quarters', async () => {
-    mockApi({ '/api/courses': COURSES })
+    mockApi({})
     render(<App />)
     fireEvent.click(screen.getByRole('tab', { name: /Winter/ }))
     expect(screen.getByRole('tab', { name: /Winter/ })).toHaveAttribute('aria-selected', 'true')
@@ -257,17 +351,18 @@ describe('Calendar', () => {
 
 describe('Navigation', () => {
   it('switches to the AI assistant tab, keeping the calendar', async () => {
-    mockApi({ '/api/courses': COURSES })
+    mockApi({})
     render(<App />)
     fireEvent.click(screen.getByRole('tab', { name: /AI assistant/ }))
 
-    expect(screen.getByRole('region', { name: 'AI assistant' })).toBeInTheDocument()
-    expect(screen.queryByText('Browse courses', { selector: 'h1' })).not.toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'AI assistant' })).toBeVisible()
+    // The browse tab stays mounted (so your search survives a tab switch) but is hidden.
+    expect(screen.getByText('Browse courses', { selector: 'h1' })).not.toBeVisible()
+    expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeVisible()
   })
 
   it('the assistant says it is not connected yet', async () => {
-    mockApi({ '/api/courses': COURSES })
+    mockApi({})
     window.location.hash = '#assistant'
     render(<App />)
     fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: 'a cognition class' } })

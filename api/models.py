@@ -84,9 +84,76 @@ class CourseDetail(BaseModel):
     terms: list[TermSections]
 
 
-# --- schedule check ------------------------------------------------------------------------------
+# --- search --------------------------------------------------------------------------------------
 
 DayName = Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+Quarter = Literal["Autumn", "Winter", "Spring", "Summer"]
+Career = Literal["UG", "GR", "MED", "LAW", "GSB"]
+
+
+class SearchFilters(BaseModel):
+    """Structured course search. The Browse page fills this in from its controls; the AI assistant
+    will fill in the same shape from a plain-English question. Every field is optional."""
+
+    query: str | None = Field(
+        default=None,
+        max_length=200,
+        description='Keywords or a course code, e.g. "cognition" or "CS 106B".',
+    )
+    subjects: list[str] = Field(
+        default=[], max_length=20, description='Department codes, e.g. ["PSYCH"].'
+    )
+    quarters: list[Quarter] = Field(
+        default=[], description="Offered in at least one of these quarters."
+    )
+    units_min: int | None = Field(
+        default=None, ge=0, le=20, description="Can be taken for at least this many units."
+    )
+    units_max: int | None = Field(
+        default=None, ge=0, le=20, description="Can be taken for at most this many units."
+    )
+    gers: list[str] = Field(
+        default=[],
+        max_length=10,
+        description='Satisfies at least one of these requirements, e.g. ["WAY-SI"].',
+    )
+    no_prerequisites: bool = Field(
+        default=False,
+        description="No hard prerequisites (courses with only recommended preparation count).",
+    )
+    max_course_number: int | None = Field(
+        default=None, ge=0, le=999, description="Course number at most this, e.g. 99 for intro."
+    )
+    careers: list[Career] = Field(default=[], description='Course level, e.g. ["UG"].')
+    days_off: list[DayName] = Field(
+        default=[], description="Must not meet on these days, e.g. Fridays free."
+    )
+    start_after: int | None = Field(
+        default=None, ge=0, le=1439, description="Minutes since midnight; no meetings before."
+    )
+    end_before: int | None = Field(
+        default=None, ge=1, le=1440, description="Minutes since midnight; no meetings after."
+    )
+
+    @property
+    def has_time_filter(self) -> bool:
+        return bool(self.days_off) or self.start_after is not None or self.end_before is not None
+
+
+class SearchRequest(BaseModel):
+    filters: SearchFilters = SearchFilters()
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=50)
+
+
+class SearchResponse(BaseModel):
+    total: int  # matches across all pages
+    page: int
+    page_size: int
+    courses: list[CourseSummary]
+
+
+# --- schedule check ------------------------------------------------------------------------------
 
 
 class SectionRef(BaseModel):
