@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Section } from './api.ts'
+import type { BusyTime, Section } from './api.ts'
 
 export const QUARTERS = ['Autumn', 'Winter', 'Spring', 'Summer'] as const
 export type Quarter = (typeof QUARTERS)[number]
@@ -7,7 +7,7 @@ export const QUARTER_EMOJI: Record<string, string> = { Autumn: '🍂', Winter: '
 
 // A section the student added to their plan, with enough course info to draw it on the calendar.
 export type PlannedSection = {
-  key: string // `${term}:${class_id}`, unique per section
+  key: string // `${term}:${class_id}`, the same key the conflict checker reports
   subject: string
   code: string
   title: string
@@ -18,11 +18,14 @@ export type PlannedSection = {
 
 export type Plan = {
   planned: PlannedSection[]
+  busy: BusyTime[] // weekly, so they apply to every quarter
   quarter: Quarter // the quarter the calendar is showing
   setQuarter: (quarter: Quarter) => void
   add: (item: PlannedSection) => void
   remove: (key: string) => void
   has: (key: string) => boolean
+  addBusy: (busy: BusyTime) => void
+  removeBusy: (id: string) => void
 }
 
 // Filled in by <PlanProvider>.

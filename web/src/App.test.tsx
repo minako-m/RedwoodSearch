@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
-import type { CourseDetail, CourseSummary } from './api.ts'
+import type { BusyTime, CourseDetail, CourseSummary, ScheduleCheck } from './api.ts'
 import { formatTime } from './format.ts'
 
 const COURSES: CourseSummary[] = [
@@ -88,11 +88,30 @@ const DETAIL: CourseDetail = {
   ],
 }
 
+type CheckRequest = { sections: { term: string; class_id: number }[]; busy_times: BusyTime[] }
+
+// A stand-in for the server's conflict checker: every busy time conflicts with the first section.
+function fakeCheck({ sections, busy_times }: CheckRequest): ScheduleCheck {
+  const first = sections[0] && `${sections[0].term}:${sections[0].class_id}`
+  const conflicts = busy_times.map((b) => ({
+    section: first,
+    other: b.id,
+    other_is_busy: true,
+    days: b.days,
+    start_minute: b.start_minute,
+    end_minute: b.end_minute,
+  }))
+  return { valid: conflicts.length === 0, conflicts, warnings: [], unchecked: [], units_min: 3, units_max: 5 }
+}
+
 function mockApi(routes: Record<string, unknown>, status = 200) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((path: string) => Promise.resolve(new Response(JSON.stringify(routes[path] ?? null), { status }))),
-  )
+  const fetch = vi.fn((path: string, init?: RequestInit) => {
+    const body =
+      path === '/api/schedule/check' ? fakeCheck(JSON.parse(String(init?.body)) as CheckRequest) : (routes[path] ?? null)
+    return Promise.resolve(new Response(JSON.stringify(body), { status }))
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
 }
 
 afterEach(() => {
@@ -173,6 +192,58 @@ describe('Calendar', () => {
 
     fireEvent.click(within(calendar).getByRole('button', { name: 'Remove CS 106B Lecture 01' }))
     expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
+  })
+
+  it('shows the unit total from the checker', async () => {
+    const fetch = mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(await within(calendar).findByText('· 3–5 units')).toBeInTheDocument()
+    const lastCheck = fetch.mock.calls.filter(([path]) => path === '/api/schedule/check').at(-1)
+    const sent = JSON.parse(String(lastCheck?.[1]?.body)) as CheckRequest
+    expect(sent.sections).toEqual([{ term: '2026-2027 Autumn', class_id: 1 }]) // ids only, never times
+  })
+
+  it('shows no conflict UI on the calendar, even when the checker reports one', async () => {
+    mockApi({ '/api/courses': COURSES, '/api/courses/CS/106B': DETAIL })
+    localStorage.setItem(
+      'redwoodsearch.busy.v1',
+      JSON.stringify([{ id: 'gym', label: 'Gym', days: ['Mon'], start_minute: 690, end_minute: 740 }]),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    await within(calendar).findByText('· 3–5 units')
+    expect(within(calendar).queryByText(/overlaps|conflict|⚠️/i)).not.toBeInTheDocument()
+  })
+
+  it('adds a labeled busy time to the calendar', async () => {
+    mockApi({ '/api/courses': COURSES })
+    render(<App />)
+
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    fireEvent.click(within(calendar).getByRole('button', { name: '+ Busy time' }))
+    const form = within(calendar).getByRole('form', { name: 'Add busy time' })
+    expect(within(form).getByRole('button', { name: 'Add busy time' })).toBeDisabled() // no day picked yet
+    fireEvent.change(within(form).getByPlaceholderText(/Gym/), { target: { value: 'Gym' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Mon' }))
+    fireEvent.change(within(form).getByLabelText('From'), { target: { value: '11:00' } })
+    fireEvent.change(within(form).getByLabelText('To'), { target: { value: '12:00' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add busy time' }))
+
+    expect(within(calendar).getByText('Mon 11:00 AM–12:00 PM')).toBeInTheDocument()
+    expect(within(calendar).getAllByText('Gym')).toHaveLength(2) // the block on Monday + the list entry
+    expect(JSON.parse(localStorage.getItem('redwoodsearch.busy.v1') ?? '[]')).toEqual([
+      expect.objectContaining({ label: 'Gym', days: ['Mon'], start_minute: 660, end_minute: 720 }),
+    ])
+
+    fireEvent.click(within(calendar).getByRole('button', { name: 'Remove busy time Gym' }))
+    expect(within(calendar).queryByText('Gym')).not.toBeInTheDocument()
   })
 
   it('switches quarters', async () => {

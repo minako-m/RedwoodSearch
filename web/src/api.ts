@@ -62,12 +62,51 @@ export type CourseDetail = {
   terms: TermSections[]
 }
 
-async function getJson<T>(path: string, what: string): Promise<T> {
-  const response = await fetch(path)
+// A weekly time the student isn't available, e.g. "Gym", Mon Wed 5–6 PM.
+export type BusyTime = {
+  id: string
+  label: string
+  days: string[]
+  start_minute: number
+  end_minute: number
+}
+
+export type ScheduleCheck = {
+  valid: boolean
+  conflicts: {
+    section: string // section key "<term>:<class_id>"
+    other: string // another section key, or a busy time id
+    other_is_busy: boolean
+    days: string[]
+    start_minute: number
+    end_minute: number
+  }[]
+  warnings: { kind: 'same_course' | 'same_component'; sections: string[] }[]
+  unchecked: string[]
+  units_min: number
+  units_max: number
+}
+
+async function getJson<T>(path: string, what: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init)
   if (!response.ok) {
     throw new Error(`Failed to load ${what} (HTTP ${response.status})`)
   }
   return response.json()
+}
+
+// The server looks up each section's real meeting times; only identities are sent.
+export function checkSchedule(
+  sections: { term: string; class_id: number }[],
+  busyTimes: BusyTime[],
+  signal?: AbortSignal,
+): Promise<ScheduleCheck> {
+  return getJson('/api/schedule/check', 'conflict check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sections, busy_times: busyTimes }),
+    signal,
+  })
 }
 
 export function fetchCourses(): Promise<CourseSummary[]> {

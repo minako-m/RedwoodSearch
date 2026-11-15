@@ -16,6 +16,9 @@ conflict-free schedule built from real catalog data.
 
 Schema changes go in a new `db/migrations/NNNN_name.sql` file; never edit an applied migration.
 Prerequisites: only hard requirements count — `recommended` means "no prerequisites" for filtering.
+The calendar deliberately shows **no conflict UI** (overlaps are visible on the grid). The conflict
+checker (`core/schedule.py`, `POST /api/schedule/check`) is for the AI assistant's suggestions; the
+calendar only uses it for the unit total.
 Catalog data is refreshed manually (no nightly job); derived fields are recomputed only when a
 description changes.
 

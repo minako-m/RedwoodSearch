@@ -40,7 +40,7 @@ describe('toBlocks', () => {
       planned('102', [meeting(['Tue'], 630, 700)]),
       planned('103', [meeting(['Tue'], 720, 800)]), // after both: its own group
     ])
-    const byCode = Object.fromEntries(blocks.map((b) => [b.item.code, b]))
+    const byCode = Object.fromEntries(blocks.map((b) => [b.title.replace('CS ', ''), b]))
     expect([byCode['101'].column, byCode['102'].column]).toEqual([0, 1])
     expect([byCode['101'].columns, byCode['102'].columns]).toEqual([2, 2])
     expect([byCode['103'].column, byCode['103'].columns]).toEqual([0, 1])
@@ -62,5 +62,19 @@ describe('hourRange and visibleDays', () => {
     const blocks = toBlocks([planned('301', [meeting(['Sat'], 7 * 60 + 30, 21 * 60 + 10)])])
     expect(hourRange(blocks)).toEqual([7, 22])
     expect(visibleDays(blocks)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+  })
+})
+
+describe('busy times', () => {
+  const gym = { id: 'gym', label: 'Gym', days: ['Mon', 'Wed'], start_minute: 1020, end_minute: 1080 }
+
+  it('draws a busy time on each of its days, side by side with classes it overlaps', () => {
+    const blocks = toBlocks([planned('401', [meeting(['Mon'], 1050, 1110)])], [gym])
+    const gymBlocks = blocks.filter((b) => b.kind === 'busy')
+    expect(gymBlocks.map((b) => [b.day, b.title])).toEqual([
+      ['Mon', 'Gym'],
+      ['Wed', 'Gym'],
+    ])
+    expect(blocks.filter((b) => b.day === 'Mon').map((b) => b.columns)).toEqual([2, 2])
   })
 })

@@ -1,10 +1,17 @@
+import type { BusyTime } from './api.ts'
+import { componentName } from './format.ts'
 import type { PlannedSection } from './plan.ts'
 
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
 export const WEEKEND = ['Sat', 'Sun'] as const
 
 export type CalendarBlock = {
-  item: PlannedSection
+  id: string // section key or busy time id (what the conflict checker reports)
+  kind: 'section' | 'busy'
+  title: string // "CS 106B" or "Gym"
+  subtitle: string // "Lecture" (sections only)
+  tooltip: string
+  colorClass: string
   day: string
   start: number // minutes since midnight
   end: number
@@ -12,22 +19,51 @@ export type CalendarBlock = {
   columns: number // how many side-by-side positions that overlapping group needs
 }
 
-// Every timed meeting of every planned section, one block per day it meets.
-export function toBlocks(planned: PlannedSection[]): CalendarBlock[] {
+// Every timed meeting of every planned section, and every busy time, one block per day.
+export function toBlocks(planned: PlannedSection[], busy: BusyTime[] = []): CalendarBlock[] {
   const blocks: CalendarBlock[] = []
   for (const item of planned) {
     for (const meeting of item.section.meetings) {
       if (meeting.start_minute === null || meeting.end_minute === null) continue
       for (const day of meeting.days) {
-        blocks.push({ item, day, start: meeting.start_minute, end: meeting.end_minute, column: 0, columns: 1 })
+        blocks.push({
+          id: item.key,
+          kind: 'section',
+          title: `${item.subject} ${item.code}`,
+          subtitle: componentName(item.section.component),
+          tooltip: `${item.subject} ${item.code} · ${item.title}`,
+          colorClass: courseColor(item.subject, item.code),
+          day,
+          start: meeting.start_minute,
+          end: meeting.end_minute,
+          column: 0,
+          columns: 1,
+        })
       }
+    }
+  }
+  for (const block of busy) {
+    for (const day of block.days) {
+      blocks.push({
+        id: block.id,
+        kind: 'busy',
+        title: block.label,
+        subtitle: '',
+        tooltip: `Busy: ${block.label}`,
+        colorClass: 'busy-stripes border-bark-400 text-bark-700',
+        day,
+        start: block.start_minute,
+        end: block.end_minute,
+        column: 0,
+        columns: 1,
+      })
     }
   }
   return layOut(blocks)
 }
 
-// Place overlapping blocks side by side. This only decides drawing positions; whether two
-// sections actually conflict (dates, rules) is decided by the server's conflict checker.
+// Place overlapping blocks side by side so none are hidden. This only decides drawing positions;
+// the conflict checker (core/) is what decides real conflicts, for the AI assistant's suggestions.
 function layOut(blocks: CalendarBlock[]): CalendarBlock[] {
   const byDay = new Map<string, CalendarBlock[]>()
   for (const block of blocks) byDay.set(block.day, [...(byDay.get(block.day) ?? []), block])

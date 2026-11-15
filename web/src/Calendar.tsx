@@ -1,17 +1,27 @@
-import { courseColor, hourRange, toBlocks, visibleDays } from './calendarLayout.ts'
-import { componentName, formatTime } from './format.ts'
-import { QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
+import { useState } from 'react'
+import { BusyTimeForm } from './BusyTimeForm.tsx'
+import { hourRange, toBlocks, visibleDays } from './calendarLayout.ts'
+import { componentName, formatTime, formatUnits } from './format.ts'
+import { type PlannedSection, QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
+import { useUnitTotal } from './useUnitTotal.ts'
 
 const HOUR_HEIGHT = 44 // pixels per hour
 
+const sectionName = (p: PlannedSection) =>
+  `${p.subject} ${p.code} ${componentName(p.section.component)} ${p.section.section_number}`
+
 export function Calendar() {
-  const { planned, quarter, setQuarter, remove } = usePlan()
+  const { planned, busy, quarter, setQuarter, remove, addBusy, removeBusy } = usePlan()
+  const [addingBusy, setAddingBusy] = useState(false)
   const inQuarter = planned.filter((p) => p.quarter === quarter)
-  const blocks = toBlocks(inQuarter)
+  const units = useUnitTotal(inQuarter)
+
+  const blocks = toBlocks(inQuarter, busy)
   const [firstHour, lastHour] = hourRange(blocks)
   const days = visibleDays(blocks)
   const hours = Array.from({ length: lastHour - firstHour }, (_, i) => firstHour + i)
   const untimed = inQuarter.filter((p) => !p.section.meetings.some((m) => m.start_minute !== null))
+
 
   return (
     <section aria-label="Weekly calendar" className="rounded-3xl border border-bark-100 bg-white p-4 shadow-sm">
@@ -19,6 +29,7 @@ export function Calendar() {
         <h2 className="text-lg font-extrabold text-redwood-800">My week</h2>
         <span className="text-sm text-bark-500">
           {inQuarter.length} {inQuarter.length === 1 ? 'section' : 'sections'}
+          {units && <span className="font-bold text-redwood-700"> · {formatUnits(units.min, units.max)}</span>}
         </span>
       </div>
 
@@ -65,9 +76,11 @@ export function Calendar() {
               .filter((b) => b.day === day)
               .map((b) => (
                 <div
-                  key={`${b.item.key}-${b.start}`}
-                  title={`${b.item.subject} ${b.item.code} · ${b.item.title}\n${formatTime(b.start)}–${formatTime(b.end)}`}
-                  className={`absolute overflow-hidden rounded-lg border-l-4 px-1 py-0.5 text-[10px] leading-tight shadow-sm ${courseColor(b.item.subject, b.item.code)}`}
+                  key={`${b.id}-${b.day}-${b.start}`}
+                  title={`${b.tooltip}\n${formatTime(b.start)}–${formatTime(b.end)}`}
+                  className={`absolute overflow-hidden rounded-lg border-l-4 px-1 py-0.5 text-[10px] leading-tight shadow-sm ${b.colorClass} ${
+                    b.kind === 'busy' ? 'border-dashed' : ''
+                  }`}
                   style={{
                     top: ((b.start - firstHour * 60) / 60) * HOUR_HEIGHT,
                     height: Math.max(((b.end - b.start) / 60) * HOUR_HEIGHT - 2, 16),
@@ -75,10 +88,9 @@ export function Calendar() {
                     width: `calc(${100 / b.columns}% - 2px)`,
                   }}
                 >
-                  <div className="font-bold">
-                    {b.item.subject} {b.item.code}
-                  </div>
-                  <div className="opacity-80">{componentName(b.item.section.component)}</div>
+                  <div className="font-bold break-words">{b.title}</div>
+                  {/* Side-by-side blocks are too narrow for "Lecture"; the code alone fits. */}
+                  {b.columns === 1 && b.subtitle && <div className="opacity-80">{b.subtitle}</div>}
                 </div>
               ))}
           </div>
@@ -87,11 +99,13 @@ export function Calendar() {
 
       {untimed.length > 0 && (
         <div className="mt-4">
-          <h3 className="text-xs font-bold tracking-wide text-bark-500 uppercase">Time TBA or by arrangement</h3>
+          <h3 className="text-xs font-bold tracking-wide text-bark-500 uppercase">
+            Time TBA or by arrangement
+          </h3>
           <ul className="mt-1 space-y-1 text-sm">
             {untimed.map((p) => (
               <li key={p.key} className="text-bark-700">
-                {p.subject} {p.code} · {componentName(p.section.component)} {p.section.section_number}
+                {sectionName(p)}
               </li>
             ))}
           </ul>
@@ -115,18 +129,65 @@ export function Calendar() {
                   {componentName(p.section.component)} {p.section.section_number}
                 </span>
               </span>
-              <button
-                type="button"
-                onClick={() => remove(p.key)}
-                aria-label={`Remove ${p.subject} ${p.code} ${componentName(p.section.component)} ${p.section.section_number}`}
-                className="shrink-0 cursor-pointer rounded-full px-2 text-bark-400 hover:bg-bark-100 hover:text-bark-700"
-              >
-                ✕
-              </button>
+              <RemoveButton label={`Remove ${sectionName(p)}`} onClick={() => remove(p.key)} />
             </li>
           ))}
         </ul>
       )}
+
+      <div className="mt-4 border-t border-bark-100 pt-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-bark-700">Busy times</h3>
+          {!addingBusy && (
+            <button
+              type="button"
+              onClick={() => setAddingBusy(true)}
+              className="cursor-pointer rounded-full border border-redwood-300 px-3 text-xs leading-6 font-bold text-redwood-700 hover:bg-redwood-50"
+            >
+              + Busy time
+            </button>
+          )}
+        </div>
+        {addingBusy && (
+          <BusyTimeForm
+            onAdd={(block) => {
+              addBusy(block)
+              setAddingBusy(false)
+            }}
+            onCancel={() => setAddingBusy(false)}
+          />
+        )}
+        {busy.length === 0 && !addingBusy ? (
+          <p className="mt-1 text-xs text-bark-400">Block off gym, work, or anything else. They apply to every quarter.</p>
+        ) : (
+          <ul className="mt-2 space-y-1 text-sm">
+            {busy.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  <span className="font-bold text-bark-700">{b.label}</span>{' '}
+                  <span className="text-bark-500">
+                    {b.days.join(' ')} {formatTime(b.start_minute)}–{formatTime(b.end_minute)}
+                  </span>
+                </span>
+                <RemoveButton label={`Remove busy time ${b.label}`} onClick={() => removeBusy(b.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
+  )
+}
+
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="shrink-0 cursor-pointer rounded-full px-2 text-bark-400 hover:bg-bark-100 hover:text-bark-700"
+    >
+      ✕
+    </button>
   )
 }

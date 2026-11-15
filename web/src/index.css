@@ -29,6 +29,15 @@
   --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
 }
 
+/* Busy-time blocks on the calendar: soft diagonal bark stripes. */
+@utility busy-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-bark-50) 0 6px,
+    var(--color-bark-100) 6px 12px
+  );
+}
+
 @layer base {
   body {
     @apply bg-cream font-sans text-bark-900 antialiased;
