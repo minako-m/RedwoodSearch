@@ -149,3 +149,32 @@ export function fetchCourse(subject: string, code: string): Promise<CourseDetail
   const path = `/api/courses/${encodeURIComponent(subject)}/${encodeURIComponent(code)}`
   return getJson(path, `${subject} ${code}`)
 }
+
+export type SuggestOption = {
+  sections: string[] // section keys "<term>:<class_id>", one per kind of section
+  unchecked: boolean // part of it has no published time yet
+  early_meetings: number
+  late_meetings: number
+  new_days: number
+}
+
+// Ranked ways to take one course in one term that fit around the plan and busy times. Conflicts are
+// decided by the server's checker; only section identities are sent.
+export function suggestSchedule(
+  request: {
+    subject: string
+    code: string
+    term: string
+    sections: { term: string; class_id: number }[]
+    busy_times: BusyTime[]
+    k?: number
+  },
+  signal?: AbortSignal,
+): Promise<{ options: SuggestOption[] }> {
+  return getJson('/api/schedule/suggest', 'suggestions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+    signal,
+  })
+}

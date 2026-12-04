@@ -203,3 +203,29 @@ class ScheduleCheckResponse(BaseModel):
     unchecked: list[str]  # sections whose time isn't published yet
     units_min: int
     units_max: int
+
+
+# --- schedule suggestions ------------------------------------------------------------------------
+
+
+class SuggestRequest(BaseModel):
+    """Find ways to take one course in one term that fit around the plan and busy times."""
+
+    subject: str = Field(max_length=10)
+    code: str = Field(max_length=10)
+    term: str  # "2026-2027 Autumn"
+    sections: list[SectionRef] = Field(default=[], max_length=50)  # the plan for that term
+    busy_times: list[BusyTimeIn] = Field(default=[], max_length=20)
+    k: int = Field(default=5, ge=1, le=10)
+
+
+class SuggestOption(BaseModel):
+    sections: list[str]  # section keys "<term>:<class_id>", one per kind of section
+    unchecked: bool  # part of it has no published time yet, so it couldn't be checked
+    early_meetings: int  # meeting-days starting before 9 AM
+    late_meetings: int  # meeting-days ending after 6 PM
+    new_days: int  # days on campus this adds to the plan
+
+
+class SuggestResponse(BaseModel):
+    options: list[SuggestOption]  # best first; empty if nothing fits

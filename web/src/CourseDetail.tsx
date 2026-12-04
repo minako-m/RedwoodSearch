@@ -7,8 +7,13 @@ import {
   type Section,
   type TermSections as Term,
 } from './api.ts'
+import { FindAFit } from './FindAFit.tsx'
 import { componentName, formatDate, formatTime, formatUnits } from './format.ts'
 import { planKey, QUARTER_EMOJI, type Quarter, usePlan } from './plan.ts'
+
+// Fits both "+ Add" and "Added ✕" on one line, so rows don't change height when toggled; spacers
+// in rows without a button use it too, to keep columns aligned.
+const ADD_BUTTON_WIDTH = 'w-[4.75rem]'
 
 // Which course and quarter a section row belongs to, so "+ Add" can put it on the calendar.
 type Context = { course: Detail; term: Term }
@@ -60,6 +65,7 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
             {term.term}
           </h3>
           <TermSections context={{ course, term }} />
+          <FindAFit course={course} term={term} />
         </section>
       ))}
     </div>
@@ -96,7 +102,7 @@ function CollapsedGroup({ component, sections, context }: { component: string; s
     return sections.map((section) => <SectionRow key={section.class_id} section={section} context={context} />)
   return (
     <li className="flex flex-wrap items-baseline gap-x-3">
-      <span className="w-16 shrink-0" />
+      <span className={`${ADD_BUTTON_WIDTH} shrink-0`} />
       <span className="w-32 shrink-0 font-semibold text-bark-600">{componentName(component)}</span>
       <button
         type="button"
@@ -148,9 +154,9 @@ function AddButton({ section, context }: { section: Section; context: Context })
         type="button"
         onClick={() => plan.remove(key)}
         aria-label={`Remove ${label} from calendar`}
-        className="w-16 shrink-0 cursor-pointer rounded-full bg-redwood-600 px-2 text-xs leading-5 font-bold text-cream hover:bg-redwood-700"
+        className={`${ADD_BUTTON_WIDTH} shrink-0 cursor-pointer rounded-full border border-redwood-600 bg-redwood-600 px-2 text-xs leading-5 font-bold whitespace-nowrap text-cream hover:border-redwood-700 hover:bg-redwood-700`}
       >
-        ✓ Added
+        Added <span aria-hidden="true">✕</span>
       </button>
     )
   }
@@ -169,7 +175,7 @@ function AddButton({ section, context }: { section: Section; context: Context })
         })
       }
       aria-label={`Add ${label} to calendar`}
-      className="w-16 shrink-0 cursor-pointer rounded-full border border-redwood-300 px-2 text-xs leading-5 font-bold text-redwood-700 hover:bg-redwood-50"
+      className={`${ADD_BUTTON_WIDTH} shrink-0 cursor-pointer rounded-full border border-redwood-300 px-2 text-xs leading-5 font-bold whitespace-nowrap text-redwood-700 hover:bg-redwood-50`}
     >
       + Add
     </button>
@@ -200,7 +206,7 @@ function ArrangedRow({ sections }: { sections: Section[] }) {
   const shown = names.slice(0, 5)
   return (
     <li className="flex flex-wrap items-baseline gap-x-3">
-      <span className="w-16 shrink-0" />
+      <span className={`${ADD_BUTTON_WIDTH} shrink-0`} />
       <span className="w-32 shrink-0 font-semibold text-bark-600">{kinds.join(', ')}</span>
       <span className="text-bark-700">
         By arrangement{names.length > 0 && ` with ${shown.join(', ')}`}

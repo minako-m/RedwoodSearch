@@ -11,8 +11,10 @@ from api.models import (
     ScheduleCheckResponse,
     SearchRequest,
     SearchResponse,
+    SuggestRequest,
+    SuggestResponse,
 )
-from api.schedule import UnknownSections, check_schedule
+from api.schedule import UnknownCourse, UnknownSections, check_schedule, suggest_sections
 from api.search import list_subjects, search_courses
 from db.settings import db_settings
 
@@ -61,4 +63,15 @@ def schedule_check(request: ScheduleCheckRequest, conn: Conn) -> ScheduleCheckRe
     except UnknownSections as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:  # e.g. sections from different quarters
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+@app.post("/api/schedule/suggest")
+def schedule_suggest(request: SuggestRequest, conn: Conn) -> SuggestResponse:
+    """Ranked ways to take one course that fit around the plan and busy times."""
+    try:
+        return suggest_sections(conn, request)
+    except (UnknownCourse, UnknownSections) as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e

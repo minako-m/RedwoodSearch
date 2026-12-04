@@ -104,6 +104,11 @@ function fakeCheck({ sections, busy_times }: CheckRequest): ScheduleCheck {
   return { valid: conflicts.length === 0, conflicts, warnings: [], unchecked: [], units_min: 3, units_max: 5 }
 }
 
+// The fake suggester's default: CS 106B's lecture (section class_id 1 in DETAIL) is the one option.
+const DEFAULT_SUGGESTIONS = {
+  options: [{ sections: ['2026-2027 Autumn:1'], unchecked: false, early_meetings: 0, late_meetings: 0, new_days: 3 }],
+}
+
 type SearchRequest = { filters: Record<string, unknown>; page: number; page_size: number }
 
 // A stand-in for the server's search: always the same courses, with a configurable total.
@@ -119,7 +124,9 @@ function mockApi(routes: Record<string, unknown>, status = 200, searchTotal?: nu
         ? fakeCheck(sent as CheckRequest)
         : path === '/api/courses/search'
           ? fakeSearch(sent as SearchRequest, searchTotal)
-          : (routes[path] ?? null)
+          : path === '/api/schedule/suggest'
+            ? (routes[path] ?? DEFAULT_SUGGESTIONS)
+            : (routes[path] ?? null)
     return Promise.resolve(new Response(JSON.stringify(body), { status }))
   })
   vi.stubGlobal('fetch', fetch)
@@ -287,7 +294,7 @@ describe('Calendar', () => {
     // One block per meeting day (Mon, Wed, Fri), plus the entry in the list under the grid.
     expect(within(calendar).getAllByText('CS 106B')).toHaveLength(4)
     expect(within(calendar).getByText('1 section')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove CS 106B Lecture 01 from calendar' })).toHaveTextContent('Added')
+    expect(screen.getByRole('button', { name: 'Remove CS 106B Lecture 01 from calendar' })).toHaveTextContent('Added ✕')
     expect(JSON.parse(localStorage.getItem('redwoodsearch.plan.v1') ?? '[]')).toHaveLength(1)
 
     fireEvent.click(within(calendar).getByRole('button', { name: 'Remove CS 106B Lecture 01' }))
@@ -351,6 +358,65 @@ describe('Calendar', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Winter/ }))
     expect(screen.getByRole('tab', { name: /Winter/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText(/Nothing planned for Winter yet/)).toBeInTheDocument()
+  })
+})
+
+describe('Find a time that fits', () => {
+  type SuggestRequest = { subject: string; code: string; term: string; sections: unknown[]; busy_times: unknown[] }
+
+  it('shows suggestions, adds one to the calendar, and marks it as added', async () => {
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL })
+    localStorage.setItem(
+      'redwoodsearch.busy.v1',
+      JSON.stringify([{ id: 'gym', label: 'Gym', days: ['Tue'], start_minute: 780, end_minute: 900 }]),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '✨ Find a time that fits' }))
+
+    const panel = await screen.findByRole('region', { name: 'Times that fit for Autumn' })
+    expect(await within(panel).findByText('Option 1')).toBeInTheDocument()
+    expect(within(panel).getByText('Lecture 01')).toBeInTheDocument()
+    expect(within(panel).getByText(/Mon Wed Fri 11:30 AM–12:20 PM/)).toBeInTheDocument()
+    expect(within(panel).getByText('+3 days on campus')).toBeInTheDocument()
+
+    const sent = lastSent<SuggestRequest>(fetch, '/api/schedule/suggest')
+    expect(sent).toMatchObject({ subject: 'CS', code: '106B', term: '2026-2027 Autumn', sections: [] })
+    expect(sent.busy_times).toEqual([expect.objectContaining({ label: 'Gym' })])
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add option 1 to calendar' }))
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(within(calendar).getByText('1 section')).toBeInTheDocument()
+    expect(await within(panel).findByRole('button', { name: 'Remove option 1 from calendar' })).toHaveTextContent('On your calendar ✕')
+    // The plan changed, so it asks again with the new plan.
+    await waitFor(() =>
+      expect(lastSent<SuggestRequest>(fetch, '/api/schedule/suggest').sections).toEqual([
+        { term: '2026-2027 Autumn', class_id: 1 },
+      ]),
+    )
+
+    // Clicking it again takes it back off the calendar.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove option 1 from calendar' }))
+    expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Add option 1 to calendar' })).toBeInTheDocument()
+  })
+
+  it('the "✓ Added" button on a section removes it when clicked again', async () => {
+    mockApi({ '/api/courses/CS/106B': DETAIL })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove CS 106B Lecture 01 from calendar' }))
+    expect(screen.getByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' })).toHaveTextContent('+ Add')
+    expect(screen.getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
+  })
+
+  it('says so when nothing fits', async () => {
+    mockApi({ '/api/courses/CS/106B': DETAIL, '/api/schedule/suggest': { options: [] } })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '✨ Find a time that fits' }))
+    expect(await screen.findByText(/Nothing fits around your current plan/)).toBeInTheDocument()
   })
 })
 
