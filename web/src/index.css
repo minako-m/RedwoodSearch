@@ -38,6 +38,24 @@
   );
 }
 
+/* Landing page logo: a cream glow that follows the logo's outline, plus a soft dark shadow below,
+   so it stands out on the green-tinted photo without a background shape (as on msu.stanford.edu). */
+@utility logo-glow {
+  filter: drop-shadow(0 0 18px rgb(251 247 240 / 0.55)) drop-shadow(0 0 6px rgb(251 247 240 / 0.35))
+    drop-shadow(0 8px 22px rgb(0 0 0 / 0.55));
+}
+
+@keyframes fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+@utility animate-fade-down {
+  animation: fade-down 0.9s ease both;
+}
+
 @layer base {
   body {
     @apply bg-cream font-sans text-bark-900 antialiased;

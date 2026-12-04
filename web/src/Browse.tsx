@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type SearchFilters, type SearchResults, searchCourses } from './api.ts'
 import { CourseList } from './CourseList.tsx'
 import { Filters } from './Filters.tsx'
+import { Logo } from './Logo.tsx'
 import { cleaned, isEmpty } from './searchFilters.ts'
 
 const PAGE_SIZE = 20
@@ -78,9 +79,10 @@ export function Browse() {
           {results.courses.length > 0 ? (
             <CourseList courses={results.courses} />
           ) : (
-            <p className="rounded-2xl bg-white px-4 py-8 text-center text-bark-500">
-              No courses match these filters. 🌲 Try removing one.
-            </p>
+            <div className="flex flex-col items-center gap-3 rounded-3xl bg-white px-4 py-10 text-center text-bark-500">
+              <Logo variant="green" decorative className="size-16 opacity-80" />
+              <p>No courses match these filters. Try removing one.</p>
+            </div>
           )}
           {pages > 1 && <Pagination page={results.page} pages={pages} onGo={goTo} />}
         </div>

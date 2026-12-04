@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import type { BusyTime, CourseDetail, CourseSummary, ScheduleCheck, SearchResults } from './api.ts'
 import { formatTime } from './format.ts'
@@ -131,6 +131,11 @@ function lastSent<T>(fetch: ReturnType<typeof mockApi>, path: string): T {
   const call = fetch.mock.calls.filter(([p]) => p === path).at(-1)
   return JSON.parse(String(call?.[1]?.body)) as T
 }
+
+// Most tests are about the app itself, so start there; the landing page tests reset this.
+beforeEach(() => {
+  window.location.hash = '#browse'
+})
 
 afterEach(() => {
   cleanup()
@@ -346,6 +351,67 @@ describe('Calendar', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Winter/ }))
     expect(screen.getByRole('tab', { name: /Winter/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText(/Nothing planned for Winter yet/)).toBeInTheDocument()
+  })
+})
+
+describe('Landing page', () => {
+  beforeEach(() => {
+    window.location.hash = ''
+  })
+
+  it('opens on the landing page with the color logo, and no app chrome', () => {
+    mockApi({})
+    render(<App />)
+    const welcome = screen.getByRole('region', { name: 'Welcome' })
+    expect(within(welcome).getByRole('heading', { level: 1, name: 'RedwoodSearch' })).toBeVisible()
+    expect(welcome.querySelector('img[src="/brand/logo-color.png"]')).not.toBeNull()
+    expect(welcome.querySelector('img[src="/brand/redwoods.jpg"]')).not.toBeNull()
+    expect(screen.getByRole('region', { name: 'Weekly calendar', hidden: true })).not.toBeVisible()
+  })
+
+  it('"Browse courses" opens the browse tab', async () => {
+    mockApi({})
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: 'Browse courses' }))
+    expect(screen.queryByRole('region', { name: 'Welcome' })).not.toBeInTheDocument()
+    expect(await screen.findByText('Programming Abstractions')).toBeVisible()
+    expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeVisible()
+  })
+
+  it('"Ask the AI assistant" opens the assistant tab', () => {
+    mockApi({})
+    render(<App />)
+    fireEvent.click(screen.getByRole('link', { name: /Ask the AI assistant/ }))
+    expect(screen.getByRole('region', { name: 'AI assistant' })).toBeVisible()
+  })
+
+  it('the nav bar logo goes back home, keeping your search', async () => {
+    const fetch = mockApi({})
+    window.location.hash = '#browse'
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'No prerequisites' }))
+    fireEvent.click(screen.getByRole('link', { name: 'RedwoodSearch' }))
+    expect(screen.getByRole('region', { name: 'Welcome' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Browse courses' }))
+    expect(screen.getByRole('button', { name: 'No prerequisites' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({ no_prerequisites: true }),
+    )
+  })
+})
+
+describe('Logos', () => {
+  it('uses the white logo on dark green and the green logo on light backgrounds', async () => {
+    mockApi({})
+    window.location.hash = '#assistant'
+    const { container } = render(<App />)
+    const nav = container.querySelector('nav')
+    expect(nav?.querySelector('img')?.getAttribute('src')).toBe('/brand/logo-white.png')
+    const chat = screen.getByRole('region', { name: 'AI assistant' })
+    expect(chat.querySelector('img')?.getAttribute('src')).toBe('/brand/logo-white.png') // avatar on green
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(calendar.querySelector('img')?.getAttribute('src')).toBe('/brand/logo-green.png') // empty state
   })
 })
 

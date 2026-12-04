@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { TreeIcon } from './TreeIcon.tsx'
+import { Logo } from './Logo.tsx'
 
 type Message = { from: 'student' | 'assistant'; text: string }
 
@@ -47,8 +47,8 @@ export function Assistant() {
         {messages.map((message, i) =>
           message.from === 'assistant' ? (
             <li key={i} className="flex items-start gap-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-redwood-700">
-                <TreeIcon className="size-5" />
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-redwood-700">
+                <Logo variant="white" decorative className="size-6" />
               </span>
               <p className="max-w-[80%] rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-900">
                 {message.text}

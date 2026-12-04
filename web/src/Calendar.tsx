@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BusyTimeForm } from './BusyTimeForm.tsx'
 import { hourRange, toBlocks, visibleDays } from './calendarLayout.ts'
+import { Logo } from './Logo.tsx'
 import { componentName, formatTime, formatUnits } from './format.ts'
 import { type PlannedSection, QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
 import { useUnitTotal } from './useUnitTotal.ts'
@@ -113,10 +114,13 @@ export function Calendar() {
       )}
 
       {inQuarter.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-bark-50 px-4 py-3 text-center text-sm text-bark-500">
-          Nothing planned for {quarter} yet. Open a course and press <span className="font-bold">+ Add</span> on a
-          section. 🌲
-        </p>
+        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-bark-50 px-4 py-3 text-sm text-bark-500">
+          <Logo variant="green" decorative className="size-10 shrink-0 opacity-80" />
+          <p>
+            Nothing planned for {quarter} yet. Open a course and press <span className="font-bold">+ Add</span> on a
+            section.
+          </p>
+        </div>
       ) : (
         <ul className="mt-4 space-y-1 border-t border-bark-100 pt-3 text-sm">
           {inQuarter.map((p) => (
