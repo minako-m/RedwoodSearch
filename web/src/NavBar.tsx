@@ -1,4 +1,6 @@
+import { useAuth } from './auth.ts'
 import { Logo } from './Logo.tsx'
+import { usePlan } from './plan.ts'
 
 export type Tab = 'home' | 'browse' | 'assistant'
 
@@ -8,6 +10,15 @@ const TABS: { id: Exclude<Tab, 'home'>; label: string }[] = [
 ]
 
 export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  const { user, signOut } = useAuth()
+  const plan = usePlan()
+
+  async function leave() {
+    await plan.flush() // save the last change first; the session key stops working after this
+    await signOut()
+    window.location.hash = ''
+  }
+
   return (
     <nav className="animate-fade-down sticky top-0 z-10 bg-redwood-800 text-cream shadow-md shadow-redwood-900/20">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
@@ -38,6 +49,21 @@ export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
             </a>
           ))}
         </div>
+        {user && (
+          <div className="ml-auto flex items-center gap-3">
+            {user.picture_url && (
+              <img src={user.picture_url} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full" />
+            )}
+            <span className="hidden text-sm font-semibold text-redwood-50 sm:inline">{user.name.split(' ')[0] || user.email}</span>
+            <button
+              type="button"
+              onClick={leave}
+              className="cursor-pointer rounded-full px-3 py-1.5 font-label text-sm font-bold text-redwood-100 transition hover:bg-redwood-700/60"
+            >
+              Sign out
+            </button>
+          </div>
+        )}
       </div>
     </nav>
   )

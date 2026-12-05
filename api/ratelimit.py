@@ -1,6 +1,6 @@
-"""A small in-memory, per-visitor rate limit for the endpoints that call Claude.
+"""A small in-memory, per-student rate limit for the endpoints that call Claude.
 
-The site is public, so this keeps one visitor from spending the API budget. It's per server process
+This keeps one student from spending the API budget. It's per server process
 and resets on restart, which is fine at pilot scale; the key's monthly spend limit is the backstop.
 """
 

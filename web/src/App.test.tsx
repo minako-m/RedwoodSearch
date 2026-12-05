@@ -155,9 +155,21 @@ function fakeSearch({ page, page_size }: SearchRequest, total = COURSES.length):
   return { total, page, page_size, courses: COURSES }
 }
 
+const STUDENT = { email: 'student@stanford.edu', name: 'Sam Student', picture_url: null }
+const SESSION = { token: 'session-key', user: STUDENT }
+const EMPTY_PLAN = { quarter: 'Autumn', sections: [], busy_times: [] }
+const SIGNED_IN_ROUTES: Record<string, unknown> = {
+  '/api/me': STUDENT,
+  '/api/plan': EMPTY_PLAN,
+  '/api/auth/config': { google_client_id: 'test-client-id' },
+}
+
 function mockApi(routes: Record<string, unknown>, status = 200, searchTotal?: number) {
+  routes = { ...SIGNED_IN_ROUTES, ...routes }
   const fetch = vi.fn((path: string, init?: RequestInit) => {
     const sent = init?.body ? JSON.parse(String(init.body)) : null
+    // Account routes answer normally even in the "server error" tests.
+    if (path in SIGNED_IN_ROUTES) return Promise.resolve(new Response(JSON.stringify(routes[path])))
     const body =
       path === '/api/schedule/check'
         ? fakeCheck(sent as CheckRequest)
@@ -178,9 +190,16 @@ function lastSent<T>(fetch: ReturnType<typeof mockApi>, path: string): T {
   return JSON.parse(String(call?.[1]?.body)) as T
 }
 
-// Most tests are about the app itself, so start there; the landing page tests reset this.
+// Calendars saved to the account (PUT /api/plan), oldest first.
+function savedPlans(fetch: ReturnType<typeof mockApi>): { quarter: string; sections: unknown[]; busy_times: unknown[] }[] {
+  return fetch.mock.calls.filter(([p, init]) => p === '/api/plan' && init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)))
+}
+
+// Most tests are about the app itself, so start there, signed in; the landing page and sign-in tests
+// reset this.
 beforeEach(() => {
   window.location.hash = '#browse'
+  localStorage.setItem('redwoodsearch.session.v1', JSON.stringify(SESSION))
 })
 
 afterEach(() => {
@@ -323,7 +342,7 @@ describe('CourseDetail', () => {
 
 describe('Calendar', () => {
   it('starts empty and shows an added section on the calendar', async () => {
-    mockApi({ '/api/courses/CS/106B': DETAIL })
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL })
     render(<App />)
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
     expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
@@ -335,7 +354,9 @@ describe('Calendar', () => {
     expect(within(calendar).getAllByText('CS 106B')).toHaveLength(4)
     expect(within(calendar).getByText('1 section')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove CS 106B Lecture 01 from calendar' })).toHaveTextContent('Added ✕')
-    expect(JSON.parse(localStorage.getItem('redwoodsearch.plan.v1') ?? '[]')).toHaveLength(1)
+    await waitFor(() => expect(savedPlans(fetch).at(-1)?.sections).toEqual([{ term: '2026-2027 Autumn', class_id: 1 }]), {
+      timeout: 2000,
+    }) // saved to the account, as ids only
 
     fireEvent.click(within(calendar).getByRole('button', { name: 'Remove CS 106B Lecture 01' }))
     expect(within(calendar).getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
@@ -369,7 +390,7 @@ describe('Calendar', () => {
   })
 
   it('adds a labeled busy time to the calendar', async () => {
-    mockApi({})
+    const fetch = mockApi({})
     render(<App />)
 
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
@@ -384,9 +405,13 @@ describe('Calendar', () => {
 
     expect(within(calendar).getByText('Mon 11:00 AM–12:00 PM')).toBeInTheDocument()
     expect(within(calendar).getAllByText('Gym')).toHaveLength(2) // the block on Monday + the list entry
-    expect(JSON.parse(localStorage.getItem('redwoodsearch.busy.v1') ?? '[]')).toEqual([
-      expect.objectContaining({ label: 'Gym', days: ['Mon'], start_minute: 660, end_minute: 720 }),
-    ])
+    await waitFor(
+      () =>
+        expect(savedPlans(fetch).at(-1)?.busy_times).toEqual([
+          expect.objectContaining({ label: 'Gym', days: ['Mon'], start_minute: 660, end_minute: 720 }),
+        ]),
+      { timeout: 2000 },
+    )
 
     fireEvent.click(within(calendar).getByRole('button', { name: 'Remove busy time Gym' }))
     expect(within(calendar).queryByText('Gym')).not.toBeInTheDocument()
@@ -657,6 +682,131 @@ describe('Navigation', () => {
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Intro psych classes with no prerequisites' }))
     expect(await screen.findByText('The AI assistant is unavailable right now. Try again shortly.')).toBeInTheDocument()
+  })
+})
+
+// Google's sign-in script, faked: its button "signs in" with a made-up ID token.
+function stubGoogle() {
+  let callback: ((response: { credential: string }) => void) | undefined
+  const id = {
+    initialize: vi.fn((config: { callback: typeof callback }) => {
+      callback = config.callback
+    }),
+    renderButton: vi.fn((parent: HTMLElement) => {
+      const button = document.createElement('button')
+      button.textContent = 'Sign in with Google'
+      button.onclick = () => callback?.({ credential: 'google-id-token' })
+      parent.replaceChildren(button)
+    }),
+  }
+  vi.stubGlobal('google', { accounts: { id } })
+  return id
+}
+
+describe('Sign-in', () => {
+  beforeEach(() => {
+    localStorage.removeItem('redwoodsearch.session.v1')
+  })
+
+  it('signed out, every page is the landing page with Google sign-in', async () => {
+    const google = stubGoogle()
+    mockApi({})
+    window.location.hash = '#browse'
+    render(<App />)
+    expect(screen.getByRole('region', { name: 'Welcome' })).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Sign in with Google' })).toBeVisible()
+    expect(google.initialize).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'test-client-id', hd: 'stanford.edu' }))
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Weekly calendar', hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Browse courses' })).not.toBeInTheDocument()
+  })
+
+  it('signing in opens Browse, and every request carries the session key', async () => {
+    stubGoogle()
+    const fetch = mockApi({ '/api/auth/google': SESSION })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }))
+
+    expect(await screen.findByText('Programming Abstractions')).toBeVisible()
+    expect(window.location.hash).toBe('#browse')
+    expect(lastSent(fetch, '/api/auth/google')).toEqual({ credential: 'google-id-token' })
+    const search = fetch.mock.calls.find(([p]) => p === '/api/courses/search')
+    expect(new Headers(search?.[1]?.headers).get('Authorization')).toBe('Bearer session-key')
+    expect(screen.getByText('Sam')).toBeInTheDocument() // first name in the nav bar
+  })
+
+  it("explains why an account that isn't stanford.edu was refused", async () => {
+    stubGoogle()
+    const detail = 'RedwoodSearch is for Stanford students: use your stanford.edu account.'
+    mockApi({ '/api/auth/google': { detail } }, 403)
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(screen.getByRole('region', { name: 'Welcome' })).toBeVisible()
+  })
+
+  it('an expired session goes back to the landing page', async () => {
+    stubGoogle()
+    localStorage.setItem('redwoodsearch.session.v1', JSON.stringify(SESSION))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((path: string) =>
+        Promise.resolve(
+          path === '/api/auth/config'
+            ? new Response(JSON.stringify({ google_client_id: 'test-client-id' }))
+            : new Response(JSON.stringify({ detail: 'Not signed in.' }), { status: 401 }),
+        ),
+      ),
+    )
+    render(<App />)
+    expect(await screen.findByRole('region', { name: 'Welcome' })).toBeVisible()
+    expect(localStorage.getItem('redwoodsearch.session.v1')).toBeNull()
+  })
+
+  it('Sign out ends the session and returns to the landing page', async () => {
+    stubGoogle()
+    localStorage.setItem('redwoodsearch.session.v1', JSON.stringify(SESSION))
+    const fetch = mockApi({})
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('button', { name: 'Sign in with Google' })).toBeVisible()
+    expect(fetch.mock.calls.some(([p]) => p === '/api/auth/signout')).toBe(true)
+    expect(localStorage.getItem('redwoodsearch.session.v1')).toBeNull()
+  })
+})
+
+describe('Saved calendar', () => {
+  const CS106B = CHAT_PROPOSAL.proposal.remove[0]
+  const CS107 = CHAT_PROPOSAL.proposal.add[0]
+
+  it("loads the account's calendar and merges in what this browser had saved", async () => {
+    localStorage.setItem('redwoodsearch.plan.v1', JSON.stringify([CS106B]))
+    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [GYM] } })
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(await within(calendar).findAllByText('CS 107')).not.toHaveLength(0)
+    expect(within(calendar).getAllByText('CS 106B')).not.toHaveLength(0)
+    expect(within(calendar).getAllByText('Gym')).not.toHaveLength(0)
+
+    await waitFor(() => expect(savedPlans(fetch)).toHaveLength(1), { timeout: 2000 })
+    expect(savedPlans(fetch)[0]).toEqual({
+      quarter: 'Autumn',
+      sections: [
+        { term: '2026-2027 Autumn', class_id: 7 },
+        { term: '2026-2027 Autumn', class_id: 1 },
+      ],
+      busy_times: [GYM],
+    })
+    expect(localStorage.getItem('redwoodsearch.plan.v1')).toBeNull() // now only in the account
+  })
+
+  it("doesn't save when nothing changed", async () => {
+    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [] } })
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(await within(calendar).findAllByText('CS 107')).not.toHaveLength(0)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(savedPlans(fetch)).toEqual([])
   })
 })
 

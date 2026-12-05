@@ -19,6 +19,7 @@ from api.nl_search import (
     to_filters,
 )
 from api.ratelimit import RateLimiter
+from api.tests.conftest import sign_in_as
 
 NOTHING: dict[str, Any] = {
     "course_code": None,
@@ -193,12 +194,14 @@ def test_rate_limit(client: TestClient, ai: FakeParser, monkeypatch: pytest.Monk
     statuses = [client.post("/api/search", json={"query": "psych"}).status_code for _ in range(3)]
     assert statuses == [200, 200, 429]
     assert len(ai.calls) == 2  # the blocked request never reached the AI
+    classmate = sign_in_as(client, "classmate")  # the limit is per student
+    assert client.post("/api/search", json={"query": "psych"}, headers=classmate).status_code == 200
 
 
 def test_rate_limiter_window() -> None:
     limiter = RateLimiter(max_requests=2, window_seconds=60)
     assert [limiter.allow("a", now=t) for t in (0, 1, 2)] == [True, True, False]
-    assert limiter.allow("b", now=2)  # per visitor
+    assert limiter.allow("b", now=2)  # per student
     assert limiter.allow("a", now=61)  # the first request aged out
 
 

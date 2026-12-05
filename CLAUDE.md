@@ -27,6 +27,9 @@ count, never overlaps the plan already had (`core.suggest.new_conflicts`). Don't
 AI search (`api/nl_search.py`): Claude fills in `ParsedQuery` only; `to_filters` validates it into `SearchFilters`.
 Tests use a fake parser and must never call the real API. AI search: expand topic words into keywords for `SearchFilters.query`; ignore taste words ("fun",
 "easy") silently, with no UI note. Ranking by them needs student reviews (README → Future work).
+Sign-in (`api/auth.py`): Google ID token → our own random session key sent as `Authorization: Bearer`
+(website and API are on different sites, so no cookies); only its hash is stored. Saved calendars
+(`api/plans.py`) store section refs and busy times; details are rebuilt from the catalog on load.
 Catalog data is refreshed manually (no nightly job); derived fields are recomputed only when a
 description changes.
 
@@ -39,6 +42,8 @@ description changes.
 - Claude may only call tools on the explicit whitelist registered in `api/`.
 - Secrets live only in `.env` (gitignored). Never paste keys into code, prompts, or fixtures.
 - Tests use the frozen fixture snapshot, never the live ExploreCourses site.
+- Every API route except health and sign-in requires a signed-in session (`signed_in` router in
+  `api/main.py`); only verified stanford.edu Google accounts get one. Tests never call Google.
 
 ## Edit with review only
 

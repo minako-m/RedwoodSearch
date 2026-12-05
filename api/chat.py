@@ -27,10 +27,10 @@ from pydantic import BaseModel, Field
 from api.models import (
     BusyTimeIn,
     NLSearchResponse,
+    ProposedSection,
     Quarter,
     SearchFilters,
     SearchRequest,
-    SectionOut,
     SectionRef,
 )
 from api.nl_search import AIUnavailable, QueryParser, calendar_context, quarter_calendar, to_filters
@@ -60,18 +60,6 @@ class ChatRequest(BaseModel):
     plan: list[SectionRef] = Field(default=[], max_length=60)  # every planned section, all quarters
     busy_times: list[BusyTimeIn] = Field(default=[], max_length=20)
     history: list[ChatTurn] = Field(default=[], max_length=10)  # earlier messages, oldest first
-
-
-class ProposedSection(BaseModel):
-    """Everything the page needs to put a section on (or take it off) the calendar."""
-
-    key: str  # "<term>:<class_id>"
-    subject: str
-    code: str
-    title: str
-    term: str
-    quarter: Quarter
-    section: SectionOut
 
 
 class Proposal(BaseModel):

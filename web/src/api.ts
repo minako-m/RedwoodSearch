@@ -88,8 +88,49 @@ export type ScheduleCheck = {
   units_max: number
 }
 
+// --- signing in ----------------------------------------------------------------------------------
+
+export type Me = { email: string; name: string; picture_url: string | null }
+export type Session = { token: string; user: Me }
+
+const SESSION_KEY = 'redwoodsearch.session.v1'
+
+// The session key from signing in, sent on every request. Kept in this browser until sign-out.
+export function storedSession(): Session | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
+    return typeof saved?.token === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+export function storeSession(session: Session | null) {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    else localStorage.removeItem(SESSION_KEY)
+  } catch {
+    // Storage unavailable (private browsing): the student stays signed in until the page closes.
+  }
+}
+
+const signedOutListeners = new Set<() => void>()
+
+// Called when the server says the session is gone (expired or signed out elsewhere).
+export function onSignedOut(listener: () => void): () => void {
+  signedOutListeners.add(listener)
+  return () => signedOutListeners.delete(listener)
+}
+
 async function getJson<T>(path: string, what: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
+  const headers = new Headers(init?.headers)
+  const token = storedSession()?.token
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(path, { ...init, headers })
+  if (response.status === 401 && token) {
+    storeSession(null)
+    for (const listener of signedOutListeners) listener()
+  }
   if (!response.ok) {
     // Prefer the server's own explanation (e.g. "AI search is unavailable right now") when it sends one.
     const detail = await response
@@ -234,5 +275,60 @@ export function chat(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
     signal,
+  })
+}
+
+export function fetchAuthConfig(): Promise<{ google_client_id: string }> {
+  return getJson('/api/auth/config', 'sign-in settings')
+}
+
+// Trade the ID token from Google's button for our own session key, and remember it.
+export async function signInWithGoogle(credential: string): Promise<Session> {
+  const session = await getJson<Session>('/api/auth/google', 'sign-in', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ credential }),
+  })
+  storeSession(session)
+  return session
+}
+
+export function fetchMe(): Promise<Me> {
+  return getJson('/api/me', 'your account')
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await fetch('/api/auth/signout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${storedSession()?.token ?? ''}` },
+    })
+  } catch {
+    // Offline: the key is still forgotten here, and it expires on the server by itself.
+  }
+  storeSession(null)
+}
+
+// --- the saved calendar --------------------------------------------------------------------------
+
+export type SavedPlanIn = {
+  quarter: string
+  sections: { term: string; class_id: number }[]
+  busy_times: BusyTime[]
+}
+// Sections come back with full details, fresh from the catalog.
+export type SavedPlan = { quarter: string; sections: ProposedSection[]; busy_times: BusyTime[] }
+
+export function fetchPlan(): Promise<SavedPlan> {
+  return getJson('/api/plan', 'your saved calendar')
+}
+
+// `keepalive` lets the save finish while the page is closing.
+export function savePlan(plan: SavedPlanIn, keepalive = false): Promise<SavedPlan> {
+  return getJson('/api/plan', 'your calendar', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(plan),
+    keepalive,
   })
 }

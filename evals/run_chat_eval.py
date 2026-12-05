@@ -23,9 +23,9 @@ from typing import Any
 
 import psycopg
 
-from api.chat import ChatRequest, ChatResponse, ClaudeChatModel, ProposedSection, run_chat
+from api.chat import ChatRequest, ChatResponse, ClaudeChatModel, run_chat
 from api.main import _claude_client
-from api.models import SectionRef
+from api.models import ProposedSection, SectionRef
 from api.nl_search import ClaudeQueryParser
 from api.schedule import _busy, load_sections
 from core.schedule import check

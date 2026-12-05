@@ -5,18 +5,25 @@ from typing import Annotated
 
 import anthropic
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from api import queries
+from api import auth, plans, queries
 from api.chat import ChatModel, ChatRequest, ChatResponse, ClaudeChatModel, run_chat
 from api.models import (
     CourseDetail,
+    GoogleSignIn,
+    Me,
     NLSearchRequest,
     NLSearchResponse,
+    PlanIn,
+    SavedPlan,
     ScheduleCheckRequest,
     ScheduleCheckResponse,
     SearchRequest,
     SearchResponse,
+    SignInResponse,
     SuggestRequest,
     SuggestResponse,
 )
@@ -37,6 +44,15 @@ from api.settings import settings
 from db.settings import db_settings
 
 app = FastAPI(title="RedwoodSearch API")
+if settings.allowed_origin_list:
+    # The deployed website lives on another site; it sends the session key in a header, not a
+    # cookie, so no credentials mode is needed.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origin_list,
+        allow_methods=["GET", "POST", "PUT"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 
 def get_conn() -> Iterator[psycopg.Connection]:
@@ -53,19 +69,107 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/api/courses/search")
+# --- signing in ----------------------------------------------------------------------------------
+
+_bearer = HTTPBearer(auto_error=False)
+BearerKey = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+
+
+@cache
+def get_token_verifier() -> auth.TokenVerifier:
+    if not settings.google_client_id:
+        raise HTTPException(status_code=503, detail="Sign-in isn't set up on this server.")
+    return auth.GoogleTokenVerifier(settings.google_client_id)
+
+
+def current_user(conn: Conn, key: BearerKey) -> auth.User:
+    user = auth.user_for_token(conn, key.credentials) if key else None
+    if user is None:
+        raise HTTPException(
+            status_code=401, detail="Not signed in.", headers={"WWW-Authenticate": "Bearer"}
+        )
+    return user
+
+
+CurrentUser = Annotated[auth.User, Depends(current_user)]
+
+
+def _me(user: auth.User) -> Me:
+    return Me(email=user.email, name=user.name, picture_url=user.picture_url)
+
+
+@app.get("/api/auth/config")
+def auth_config() -> dict[str, str]:
+    """What the website needs to draw Google's sign-in button. The client id isn't secret."""
+    return {"google_client_id": settings.google_client_id}
+
+
+@app.post("/api/auth/google")
+def sign_in_with_google(
+    body: GoogleSignIn,
+    conn: Conn,
+    verifier: Annotated[auth.TokenVerifier, Depends(get_token_verifier)],
+) -> SignInResponse:
+    """Trade the ID token from Google's sign-in button for a RedwoodSearch session key."""
+    try:
+        claims = verifier.verify(body.credential)
+        token, user = auth.sign_in(conn, claims, settings.session_days)
+    except auth.InvalidToken as e:
+        raise HTTPException(status_code=401, detail="Google sign-in didn't work. Try again.") from e
+    except auth.SignInRefused as e:
+        raise HTTPException(
+            status_code=403,
+            detail="RedwoodSearch is for Stanford students: use your stanford.edu account.",
+        ) from e
+    return SignInResponse(token=token, user=_me(user))
+
+
+# Everything below needs a signed-in student.
+signed_in = APIRouter(dependencies=[Depends(current_user)])
+
+
+@signed_in.get("/api/me")
+def me(user: CurrentUser) -> Me:
+    return _me(user)
+
+
+@signed_in.post("/api/auth/signout", status_code=204)
+def sign_out(conn: Conn, key: BearerKey) -> Response:
+    assert key is not None  # current_user already checked it
+    auth.sign_out(conn, key.credentials)
+    return Response(status_code=204)
+
+
+@signed_in.get("/api/plan")
+def get_plan(conn: Conn, user: CurrentUser) -> SavedPlan:
+    """The student's saved calendar, with every section's details fresh from the catalog."""
+    return plans.load_plan(conn, user.id)
+
+
+@signed_in.put("/api/plan")
+def put_plan(plan: PlanIn, conn: Conn, user: CurrentUser) -> SavedPlan:
+    try:
+        return plans.save_plan(conn, user.id, plan)
+    except UnknownSections as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+# --- the catalog and schedules -------------------------------------------------------------------
+
+
+@signed_in.post("/api/courses/search")
 def courses_search(request: SearchRequest, conn: Conn) -> SearchResponse:
     """One page of courses matching structured filters, plus the total match count."""
     return search_courses(conn, request)
 
 
-@app.get("/api/subjects")
+@signed_in.get("/api/subjects")
 def subjects(conn: Conn) -> list[str]:
     """Every department code that has courses, for the department picker."""
     return list_subjects(conn)
 
 
-@app.get("/api/courses/{subject}/{code}")
+@signed_in.get("/api/courses/{subject}/{code}")
 def get_course(subject: str, code: str, conn: Conn) -> CourseDetail:
     course = queries.get_course(conn, subject, code)
     if course is None:
@@ -73,7 +177,7 @@ def get_course(subject: str, code: str, conn: Conn) -> CourseDetail:
     return course
 
 
-@app.post("/api/schedule/check")
+@signed_in.post("/api/schedule/check")
 def schedule_check(request: ScheduleCheckRequest, conn: Conn) -> ScheduleCheckResponse:
     """Conflicts, warnings, and unit total for one quarter's sections plus busy times."""
     try:
@@ -84,7 +188,7 @@ def schedule_check(request: ScheduleCheckRequest, conn: Conn) -> ScheduleCheckRe
         raise HTTPException(status_code=422, detail=str(e)) from e
 
 
-@app.post("/api/schedule/suggest")
+@signed_in.post("/api/schedule/suggest")
 def schedule_suggest(request: SuggestRequest, conn: Conn) -> SuggestResponse:
     """Ranked ways to take one course that fit around the plan and busy times."""
     try:
@@ -97,12 +201,11 @@ def schedule_suggest(request: SuggestRequest, conn: Conn) -> SuggestResponse:
 
 # --- plain-English search ------------------------------------------------------------------------
 
-ai_rate_limit = RateLimiter(max_requests=30, window_seconds=3600)  # per visitor
+ai_rate_limit = RateLimiter(max_requests=30, window_seconds=3600)  # per student
 
 
-def limit_ai_requests(request: Request) -> None:
-    visitor = request.client.host if request.client else "unknown"
-    if not ai_rate_limit.allow(visitor):
+def limit_ai_requests(user: CurrentUser) -> None:
+    if not ai_rate_limit.allow(str(user.id)):
         raise HTTPException(
             status_code=429, detail="That's a lot of AI searches! Try again in a little while."
         )
@@ -137,7 +240,7 @@ def get_today() -> date:
     return date.today()
 
 
-@app.post("/api/search", dependencies=[Depends(limit_ai_requests)])
+@signed_in.post("/api/search", dependencies=[Depends(limit_ai_requests)])
 def nl_search(
     request: NLSearchRequest,
     conn: Conn,
@@ -170,7 +273,7 @@ def get_chat_model() -> ChatModel:
         ) from e
 
 
-@app.post("/api/chat", dependencies=[Depends(limit_ai_requests)])
+@signed_in.post("/api/chat", dependencies=[Depends(limit_ai_requests)])
 def chat(
     request: ChatRequest,
     conn: Conn,
@@ -183,3 +286,6 @@ def chat(
         return run_chat(conn, request, model, parser, today)
     except AIUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
+
+
+app.include_router(signed_in)

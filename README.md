@@ -16,6 +16,22 @@ make web    # http://localhost:5173
 
 Run `make check` before pushing; CI runs the same lint, typecheck, and tests.
 
+### Sign-in (stanford.edu Google accounts only)
+
+Everything except the landing page needs sign-in. To set it up (once, any Google account can own it):
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project.
+2. **APIs & Services → OAuth consent screen**: user type **External**; app name RedwoodSearch; scopes
+   only the defaults (email, profile, openid). Then **Publish app**, or only listed test users can sign in.
+3. **Credentials → Create credentials → OAuth client ID**, type **Web application**. Authorized
+   JavaScript origins: `http://localhost:5173` and `http://localhost` (later, the deployed site).
+   No redirect URIs or client secret are needed.
+4. Put the client ID in `.env` as `GOOGLE_CLIENT_ID=...` and restart `make api`. It isn't secret; the
+   website reads it from `GET /api/auth/config`.
+
+The server accepts only verified accounts in the stanford.edu Google organization. Tests use a fake
+token checker and never call Google.
+
 ### AI search
 
 The AI assistant uses Claude Haiku 5.5. It can search and propose calendar changes ("remove X and add

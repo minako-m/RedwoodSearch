@@ -26,6 +26,8 @@ export type Plan = {
   has: (key: string) => boolean
   addBusy: (busy: BusyTime) => void
   removeBusy: (id: string) => void
+  flush: () => Promise<void> // save any pending change now
+  syncError: string | null // the saved calendar couldn't be loaded or saved
 }
 
 // Filled in by <PlanProvider>.

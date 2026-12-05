@@ -1,7 +1,11 @@
+import { useAuth } from './auth.ts'
+import { GoogleSignInButton } from './GoogleSignInButton.tsx'
 import { Logo } from './Logo.tsx'
 import type { Tab } from './NavBar.tsx'
 
-export function Landing({ onStart }: { onStart: (tab: Tab) => void }) {
+// Signed out, the landing page is the whole site: it offers Google sign-in (stanford.edu only).
+export function Landing({ onStart, onSignedIn }: { onStart: (tab: Tab) => void; onSignedIn?: () => void }) {
+  const { user } = useAuth()
   return (
     <section
       aria-label="Welcome"
@@ -36,6 +40,13 @@ export function Landing({ onStart }: { onStart: (tab: Tab) => void }) {
           fits your week.
         </p>
 
+        {!user && (
+          <div className="animate-enter mt-10 flex flex-col items-center gap-3 [animation-delay:500ms]">
+            <GoogleSignInButton onSignedIn={() => onSignedIn?.()} />
+            <p className="text-sm text-redwood-50 drop-shadow">For Stanford students: sign in with your stanford.edu account.</p>
+          </div>
+        )}
+        {user && (
         <div className="animate-enter mt-10 flex flex-wrap justify-center gap-3 [animation-delay:500ms]">
           <a
             href="#browse"
@@ -53,6 +64,7 @@ export function Landing({ onStart }: { onStart: (tab: Tab) => void }) {
             Ask the AI assistant
           </a>
         </div>
+        )}
       </div>
     </section>
   )

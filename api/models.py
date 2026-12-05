@@ -253,3 +253,45 @@ class NLSearchResponse(BaseModel):
     question: str
     filters: SearchFilters  # what the AI understood; the page shows these and can reuse them
     results: SearchResponse  # page 1, straight from the database search
+
+
+# --- calendar sections, accounts, saved calendars ------------------------------------------------
+
+
+class ProposedSection(BaseModel):
+    """Everything the page needs to put a section on (or take it off) the calendar."""
+
+    key: str  # "<term>:<class_id>"
+    subject: str
+    code: str
+    title: str
+    term: str
+    quarter: Quarter
+    section: SectionOut
+
+
+class GoogleSignIn(BaseModel):
+    credential: str = Field(min_length=1, max_length=4096)  # the ID token from Google's button
+
+
+class Me(BaseModel):
+    email: str
+    name: str
+    picture_url: str | None
+
+
+class SignInResponse(BaseModel):
+    token: str  # our session key; the browser sends it as `Authorization: Bearer <token>`
+    user: Me
+
+
+class PlanIn(BaseModel):
+    quarter: Quarter
+    sections: list[SectionRef] = Field(max_length=200)
+    busy_times: list[BusyTimeIn] = Field(max_length=50)
+
+
+class SavedPlan(BaseModel):
+    quarter: Quarter
+    sections: list[ProposedSection]  # rebuilt from the catalog on every load
+    busy_times: list[BusyTimeIn]
