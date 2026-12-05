@@ -64,22 +64,25 @@
 }
 
 @utility animate-fade-down {
-  animation: fade-down 0.9s var(--ease-soft) both;
+  animation: fade-down 0.9s var(--ease-soft) backwards;
 }
 
 /* Rising into place: pages, panels, chat messages, and course cards. An element hidden with `hidden`
    replays this each time it's shown, so switching tabs animates with no extra code. Stagger a list
-   with an inline animation-delay. */
+   with an inline animation-delay.
+   No blur here: an animated blur on text that has its own drop shadow (the landing title) can stay
+   stuck blurry in real browsers. And every one-shot animation fills `backwards`, not `both`: it holds
+   the starting frame during its delay, then lets go when done, so nothing keeps the element on a
+   stale GPU layer. */
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(10px);
-    filter: blur(3px);
+    transform: translateY(12px);
   }
 }
 
 @utility animate-enter {
-  animation: enter 0.5s var(--ease-soft) both;
+  animation: enter 0.5s var(--ease-soft) backwards;
 }
 
 /* The whole page fades in on load (only opacity, so the sticky header isn't disturbed). */
@@ -98,18 +101,23 @@
 }
 
 @utility animate-pop {
-  animation: pop 0.35s var(--ease-spring) both;
+  animation: pop 0.35s var(--ease-spring) backwards;
 }
 
-/* The landing photo settles slowly, like your eyes adjusting to looking up into the trees. */
-@keyframes settle {
+/* The landing photo drifts slowly in and out, like the canopy swaying overhead. It starts zoomed in
+   and eases out first, so the page opens with a gentle settle. */
+@keyframes drift {
   from {
-    transform: scale(1.08);
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
   }
 }
 
-@utility animate-settle {
-  animation: settle 2.4s var(--ease-soft) both;
+@utility animate-drift {
+  animation: drift 12s ease-in-out infinite alternate;
+  will-change: transform;
 }
 
 @layer base {
@@ -122,7 +130,7 @@
     /* Light falling through the canopy onto the forest floor. */
     background-image: radial-gradient(ellipse 90% 60% at 50% 0%, var(--color-duff-light), transparent 70%);
     background-attachment: fixed;
-    animation: page-in 0.6s var(--ease-soft) both;
+    animation: page-in 0.6s var(--ease-soft) backwards;
   }
 
   h1,
@@ -156,6 +164,7 @@
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important; /* or looping animations would flicker */
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }

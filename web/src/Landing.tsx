@@ -16,7 +16,7 @@ export function Landing({ onStart, onSignedIn }: { onStart: (tab: Tab) => void; 
         src="/brand/redwoods.jpg"
         alt=""
         aria-hidden="true"
-        className="animate-settle absolute inset-0 -z-20 h-full w-full object-cover"
+        className="animate-drift absolute inset-0 -z-20 h-full w-full object-cover"
       />
       <div
         aria-hidden="true"
