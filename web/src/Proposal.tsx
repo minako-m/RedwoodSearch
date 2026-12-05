@@ -30,9 +30,9 @@ export function ProposalCard({ proposal }: { proposal: Proposal }) {
     <div
       role="region"
       aria-label={`Proposed changes for ${proposal.quarter}`}
-      className={`rounded-2xl border bg-white p-4 shadow-sm ${status === 'open' ? 'border-redwood-200' : 'border-bark-100 opacity-80'}`}
+      className={`rounded-2xl border bg-white p-4 shadow-sm transition duration-500 ${status === 'open' ? 'border-redwood-200' : 'border-bark-100 opacity-80'}`}
     >
-      <h4 className="font-bold text-redwood-800">
+      <h4 className="text-lg font-bold text-redwood-800">
         <span aria-hidden="true">{QUARTER_EMOJI[proposal.quarter]} </span>
         Proposed changes for {proposal.quarter}
       </h4>
@@ -72,8 +72,8 @@ export function ProposalCard({ proposal }: { proposal: Proposal }) {
             </button>
           </>
         )}
-        {status === 'applied' && <p className="text-sm font-semibold text-redwood-700">✓ Applied to your calendar</p>}
-        {status === 'dismissed' && <p className="text-sm text-bark-500">Dismissed. Nothing changed.</p>}
+        {status === 'applied' && <p className="animate-pop text-sm font-semibold text-redwood-700">✓ Applied to your calendar</p>}
+        {status === 'dismissed' && <p className="animate-enter text-sm text-bark-500">Dismissed. Nothing changed.</p>}
       </div>
     </div>
   )
@@ -94,7 +94,7 @@ function ChangeRow({ sign, item }: { sign: '+' | '−'; item: ProposedSection })
         {sign}
       </span>
       <span className={sign === '−' ? 'text-bark-500 line-through decoration-bark-300' : 'text-bark-800'}>
-        <span className="font-semibold">
+        <span className="font-label font-semibold">
           {item.subject} {item.code}
         </span>{' '}
         {componentName(section.component)} {section.section_number} · {when}

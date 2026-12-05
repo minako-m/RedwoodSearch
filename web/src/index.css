@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-/* Palette: warm bark browns and deep redwood greens on a cream background. */
+/* Palette: warm bark browns and deep redwood greens. The page sits on duff, the reddish-brown of a
+   redwood forest floor; cream is for inputs and for text on dark green. */
 @theme {
   --color-cream: #fbf7f0;
+  --color-duff: #dcc2a8;
+  --color-duff-light: #e8d6c3;
 
   --color-bark-50: #f8f2ea;
   --color-bark-100: #efe3d3;
@@ -26,7 +29,15 @@
   --color-redwood-800: #1c3e2d;
   --color-redwood-900: #142d21;
 
-  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
+  /* Three fonts: Archivo (a sturdy, heavy grotesque) for names and headings, Figtree for reading,
+     Bricolage Grotesque for course codes, tabs, and tags. */
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-label: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+
+  /* A gentle overshoot for things that pop in, and a soft ease-out for everything else. */
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Busy-time blocks on the calendar: soft diagonal bark stripes. */
@@ -53,11 +64,99 @@
 }
 
 @utility animate-fade-down {
-  animation: fade-down 0.9s ease both;
+  animation: fade-down 0.9s var(--ease-soft) both;
+}
+
+/* Rising into place: pages, panels, chat messages, and course cards. An element hidden with `hidden`
+   replays this each time it's shown, so switching tabs animates with no extra code. Stagger a list
+   with an inline animation-delay. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+}
+
+@utility animate-enter {
+  animation: enter 0.5s var(--ease-soft) both;
+}
+
+/* The whole page fades in on load (only opacity, so the sticky header isn't disturbed). */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Calendar blocks and small badges: grow in with a slight bounce. */
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@utility animate-pop {
+  animation: pop 0.35s var(--ease-spring) both;
+}
+
+/* The landing photo settles slowly, like your eyes adjusting to looking up into the trees. */
+@keyframes settle {
+  from {
+    transform: scale(1.08);
+  }
+}
+
+@utility animate-settle {
+  animation: settle 2.4s var(--ease-soft) both;
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-cream font-sans text-bark-900 antialiased;
+    @apply bg-duff font-sans text-bark-900 antialiased;
+    /* Light falling through the canopy onto the forest floor. */
+    background-image: radial-gradient(ellipse 90% 60% at 50% 0%, var(--color-duff-light), transparent 70%);
+    background-attachment: fixed;
+    animation: page-in 0.6s var(--ease-soft) both;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  /* Every control eases between states instead of snapping. */
+  button,
+  a,
+  input,
+  select {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-soft);
+  }
+
+  /* Pill buttons give a little when pressed. */
+  button.rounded-full:not(:disabled):active,
+  a.rounded-full:active {
+    scale: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

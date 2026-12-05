@@ -12,7 +12,7 @@ export function Landing({ onStart }: { onStart: (tab: Tab) => void }) {
         src="/brand/redwoods.jpg"
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
+        className="animate-settle absolute inset-0 -z-20 h-full w-full object-cover"
       />
       <div
         aria-hidden="true"
@@ -28,15 +28,15 @@ export function Landing({ onStart }: { onStart: (tab: Tab) => void }) {
         {/* No background shape: a glow along the logo's outline makes it stand out on the photo. */}
         <Logo variant="color" decorative className="logo-glow animate-fade-down size-40 sm:size-56" />
 
-        <h1 className="mt-8 text-4xl font-extrabold tracking-tight text-cream drop-shadow-lg sm:text-6xl md:text-7xl">
+        <h1 className="font-display animate-enter mt-8 text-5xl font-black tracking-tight text-cream drop-shadow-lg [animation-delay:200ms] sm:text-7xl md:text-8xl">
           RedwoodSearch
         </h1>
-        <p className="mt-4 max-w-xl text-base text-redwood-50 drop-shadow sm:text-xl">
+        <p className="animate-enter mt-4 max-w-xl text-base [animation-delay:350ms] text-redwood-50 drop-shadow sm:text-xl">
           Plan your Stanford quarter in plain English. Real classes from the 2026–27 catalog, on a calendar that
           fits your week.
         </p>
 
-        <div className="mt-10 flex flex-wrap justify-center gap-3">
+        <div className="animate-enter mt-10 flex flex-wrap justify-center gap-3 [animation-delay:500ms]">
           <a
             href="#browse"
             onClick={() => onStart('browse')}

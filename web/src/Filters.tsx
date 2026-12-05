@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { fetchSubjects, type SearchFilters } from './api.ts'
 import { formatTime } from './format.ts'
 import { QUARTER_EMOJI, QUARTERS } from './plan.ts'
+import { Reveal } from './Reveal.tsx'
 import { isEmpty } from './searchFilters.ts'
 
 const WAYS = ['WAY-A-II', 'WAY-AQR', 'WAY-CE', 'WAY-EDP', 'WAY-ER', 'WAY-FR', 'WAY-SI', 'WAY-SMA']
@@ -63,17 +64,22 @@ export function Filters({ filters, onChange }: Props) {
           onClick={() => setMore(!more)}
           className="ml-auto cursor-pointer rounded-full px-2 py-1 text-sm font-semibold text-redwood-700 hover:bg-redwood-50"
         >
-          {more ? 'Fewer filters ▴' : `More filters${moreActive ? ` (${moreActive})` : ''} ▾`}
+          {more ? 'Fewer filters' : `More filters${moreActive ? ` (${moreActive})` : ''}`}{' '}
+          <span aria-hidden="true" className={`inline-block transition-transform duration-300 ${more ? 'rotate-180' : ''}`}>
+            ▾
+          </span>
         </button>
       </div>
 
-      {more && <MoreFilters filters={filters} set={set} toggleIn={toggleIn} />}
+      <Reveal open={more}>
+        <MoreFilters filters={filters} set={set} toggleIn={toggleIn} />
+      </Reveal>
 
       {!isEmpty(filters) && (
         <button
           type="button"
           onClick={() => onChange({})}
-          className="cursor-pointer text-sm text-bark-500 underline decoration-bark-200 underline-offset-2 hover:text-bark-700"
+          className="animate-enter block cursor-pointer text-sm text-bark-500 underline decoration-bark-200 underline-offset-2 hover:text-bark-700"
         >
           Clear all filters
         </button>
@@ -217,9 +223,9 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`cursor-pointer rounded-full border px-3 py-1 text-sm font-semibold transition ${
+      className={`cursor-pointer rounded-full border px-3 py-1 font-label text-sm font-semibold transition duration-300 ${
         on
-          ? 'border-redwood-600 bg-redwood-600 text-cream'
+          ? 'border-redwood-600 bg-redwood-600 text-cream shadow-sm shadow-redwood-900/20'
           : 'border-bark-200 bg-white text-bark-600 hover:border-redwood-300 hover:text-redwood-700'
       }`}
     >

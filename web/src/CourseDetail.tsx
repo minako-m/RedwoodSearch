@@ -57,7 +57,7 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
 
       {course.terms.map((term) => (
         <section key={term.term} className="rounded-xl bg-bark-50 px-4 py-3">
-          <h3 className="font-bold text-redwood-800">
+          <h3 className="text-base font-bold text-redwood-800">
             <span aria-hidden="true">{QUARTER_EMOJI[term.quarter]} </span>
             {term.term}
           </h3>
@@ -96,7 +96,9 @@ function TermSections({ context }: { context: Context }) {
 function CollapsedGroup({ component, sections, context }: { component: string; sections: Section[]; context: Context }) {
   const [expanded, setExpanded] = useState(false)
   if (expanded)
-    return sections.map((section) => <SectionRow key={section.class_id} section={section} context={context} />)
+    return sections.map((section, i) => (
+      <SectionRow key={section.class_id} section={section} context={context} delay={Math.min(i, 12) * 25} />
+    ))
   return (
     <li className="flex flex-wrap items-baseline gap-x-3">
       <span className={`${ADD_BUTTON_WIDTH} shrink-0`} />
@@ -112,11 +114,15 @@ function CollapsedGroup({ component, sections, context }: { component: string; s
   )
 }
 
-function SectionRow({ section, context }: { section: Section; context: Context }) {
+// `delay` staggers rows that appear together, after "Show all".
+function SectionRow({ section, context, delay }: { section: Section; context: Context; delay?: number }) {
   const timed = section.meetings.filter((m) => m.start_minute !== null)
   const instructors = uniqueNames(section.meetings)
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3">
+    <li
+      className={`flex flex-wrap items-baseline gap-x-3 ${delay === undefined ? '' : 'animate-enter'}`}
+      style={delay === undefined ? undefined : { animationDelay: `${delay}ms` }}
+    >
       <AddButton section={section} context={context} />
       <span className="w-32 shrink-0 font-semibold text-bark-600">
         {componentName(section.component)} {section.section_number}
@@ -151,7 +157,7 @@ function AddButton({ section, context }: { section: Section; context: Context })
         type="button"
         onClick={() => plan.remove(key)}
         aria-label={`Remove ${label} from calendar`}
-        className={`${ADD_BUTTON_WIDTH} shrink-0 cursor-pointer rounded-full border border-redwood-600 bg-redwood-600 px-2 text-xs leading-5 font-bold whitespace-nowrap text-cream hover:border-redwood-700 hover:bg-redwood-700`}
+        className={`${ADD_BUTTON_WIDTH} animate-pop shrink-0 cursor-pointer rounded-full border border-redwood-600 bg-redwood-600 px-2 font-label text-xs leading-5 font-bold whitespace-nowrap text-cream hover:border-redwood-700 hover:bg-redwood-700`}
       >
         Added <span aria-hidden="true">✕</span>
       </button>
@@ -172,7 +178,7 @@ function AddButton({ section, context }: { section: Section; context: Context })
         })
       }
       aria-label={`Add ${label} to calendar`}
-      className={`${ADD_BUTTON_WIDTH} shrink-0 cursor-pointer rounded-full border border-redwood-300 px-2 text-xs leading-5 font-bold whitespace-nowrap text-redwood-700 hover:bg-redwood-50`}
+      className={`${ADD_BUTTON_WIDTH} shrink-0 cursor-pointer rounded-full border border-redwood-300 px-2 font-label text-xs leading-5 font-bold whitespace-nowrap text-redwood-700 hover:bg-redwood-50`}
     >
       + Add
     </button>

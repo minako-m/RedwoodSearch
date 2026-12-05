@@ -69,9 +69,9 @@ export function FindAFit({ course, term }: { course: CourseDetail; term: TermSec
   }
 
   return (
-    <div role="region" aria-label={`Times that fit for ${term.quarter}`} className="mt-3 rounded-2xl bg-white p-3">
+    <div role="region" aria-label={`Times that fit for ${term.quarter}`} className="animate-enter mt-3 rounded-2xl bg-white p-3">
       <div className="flex items-baseline justify-between gap-2">
-        <h4 className="text-sm font-bold text-redwood-800">✨ Fits your {term.quarter} week</h4>
+        <h4 className="text-base font-bold text-redwood-800">✨ Fits your {term.quarter} week</h4>
         <button type="button" onClick={() => setOpen(false)} className="cursor-pointer text-xs text-bark-400 hover:text-bark-700">
           Close
         </button>
@@ -86,13 +86,16 @@ export function FindAFit({ course, term }: { course: CourseDetail; term: TermSec
         <p className="mt-2 text-sm text-bark-600">Nothing fits around your current plan and busy times this quarter.</p>
       )}
       {response?.options && response.options.length > 0 && (
-        <ol className={`mt-2 space-y-2 ${loading ? 'opacity-60' : ''}`}>
+        <ol className={`mt-2 space-y-2 transition-opacity duration-300 ${loading ? 'opacity-60' : ''}`}>
           {response.options.map((option, i) => {
             const onCalendar = option.sections.every((key) => plan.has(key))
             return (
-              <li key={option.sections.join()} className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-bark-50 px-3 py-2">
+              <li
+                key={option.sections.join()}
+                style={{ animationDelay: `${i * 50}ms` }}
+                className="animate-enter flex flex-wrap items-start justify-between gap-2 rounded-xl bg-bark-50 px-3 py-2">
                 <div className="min-w-0 text-sm">
-                  <div className="text-xs font-bold text-bark-500">Option {i + 1}</div>
+                  <div className="font-label text-xs font-bold text-bark-500">Option {i + 1}</div>
                   {option.sections.map((key) => {
                     const section = byKey.get(key)
                     return section ? <OptionLine key={key} section={section} /> : null
@@ -105,7 +108,7 @@ export function FindAFit({ course, term }: { course: CourseDetail; term: TermSec
                     onClick={() => option.sections.forEach((key) => plan.remove(key))}
                     aria-label={`Remove option ${i + 1} from calendar`}
                     title="Click to remove from your calendar"
-                    className="shrink-0 cursor-pointer rounded-full border border-redwood-600 bg-redwood-600 px-3 text-xs leading-6 font-bold whitespace-nowrap text-cream hover:border-redwood-700 hover:bg-redwood-700"
+                    className="animate-pop shrink-0 cursor-pointer rounded-full border border-redwood-600 bg-redwood-600 px-3 text-xs leading-6 font-bold whitespace-nowrap text-cream hover:border-redwood-700 hover:bg-redwood-700"
                   >
                     On your calendar <span aria-hidden="true">✕</span>
                   </button>

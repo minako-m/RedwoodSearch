@@ -27,14 +27,20 @@ export function Calendar() {
   return (
     <section aria-label="Weekly calendar" className="rounded-3xl border border-bark-100 bg-white p-4 shadow-sm">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-extrabold text-redwood-800">My week</h2>
+        <h2 className="font-display text-2xl font-black text-redwood-800">My week</h2>
         <span className="text-sm text-bark-500">
           {inQuarter.length} {inQuarter.length === 1 ? 'section' : 'sections'}
           {units && <span className="font-bold text-redwood-700"> · {formatUnits(units.min, units.max)}</span>}
         </span>
       </div>
 
-      <div role="tablist" aria-label="Quarter" className="mt-3 grid grid-cols-4 gap-1 rounded-full bg-bark-50 p-1">
+      <div role="tablist" aria-label="Quarter" className="relative mt-3 grid grid-cols-4 gap-1 rounded-full bg-bark-50 p-1">
+        {/* One green pill slides under the selected quarter. */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-1 left-1 w-[calc((100%-1.25rem)/4)] rounded-full bg-redwood-600 shadow-sm transition-transform duration-500 ease-(--ease-spring)"
+          style={{ transform: `translateX(calc(${QUARTERS.indexOf(quarter)} * (100% + 0.25rem)))` }}
+        />
         {QUARTERS.map((q) => (
           <button
             key={q}
@@ -42,8 +48,8 @@ export function Calendar() {
             role="tab"
             aria-selected={q === quarter}
             onClick={() => setQuarter(q)}
-            className={`cursor-pointer rounded-full px-2 py-1 text-xs font-bold transition ${
-              q === quarter ? 'bg-redwood-600 text-cream shadow-sm' : 'text-bark-600 hover:bg-bark-100'
+            className={`relative cursor-pointer rounded-full px-2 py-1 font-label text-xs font-bold transition duration-300 ${
+              q === quarter ? 'text-cream' : 'text-bark-600 hover:bg-bark-100'
             }`}
           >
             <span aria-hidden="true">{QUARTER_EMOJI[q]} </span>
@@ -52,7 +58,7 @@ export function Calendar() {
         ))}
       </div>
 
-      <div className="mt-3 flex text-[11px]">
+      <div className="mt-3 flex font-label text-[11px]">
         <div className="w-9 shrink-0" />
         {days.map((day) => (
           <div key={day} className="flex-1 text-center font-bold text-bark-600">
@@ -79,8 +85,8 @@ export function Calendar() {
                 <div
                   key={`${b.id}-${b.day}-${b.start}`}
                   title={`${b.tooltip}\n${formatTime(b.start)}–${formatTime(b.end)}`}
-                  className={`absolute overflow-hidden rounded-lg border-l-4 px-1 py-0.5 text-[10px] leading-tight shadow-sm ${b.colorClass} ${
-                    b.kind === 'busy' ? 'border-dashed' : ''
+                  className={`animate-pop absolute overflow-hidden rounded-lg px-1 py-0.5 text-[10px] leading-tight shadow-sm ${b.colorClass} ${
+                    b.kind === 'busy' ? 'border border-dashed' : ''
                   }`}
                   style={{
                     top: ((b.start - firstHour * 60) / 60) * HOUR_HEIGHT,
@@ -89,7 +95,7 @@ export function Calendar() {
                     width: `calc(${100 / b.columns}% - 2px)`,
                   }}
                 >
-                  <div className="font-bold break-words">{b.title}</div>
+                  <div className="font-label font-bold break-words">{b.title}</div>
                   {/* Side-by-side blocks are too narrow for "Lecture"; the code alone fits. */}
                   {b.columns === 1 && b.subtitle && <div className="opacity-80">{b.subtitle}</div>}
                 </div>
@@ -100,12 +106,12 @@ export function Calendar() {
 
       {untimed.length > 0 && (
         <div className="mt-4">
-          <h3 className="text-xs font-bold tracking-wide text-bark-500 uppercase">
+          <h3 className="font-label text-xs font-bold tracking-wide text-bark-500 uppercase">
             Time TBA or by arrangement
           </h3>
           <ul className="mt-1 space-y-1 text-sm">
             {untimed.map((p) => (
-              <li key={p.key} className="text-bark-700">
+              <li key={p.key} className="animate-enter text-bark-700">
                 {sectionName(p)}
               </li>
             ))}
@@ -114,7 +120,7 @@ export function Calendar() {
       )}
 
       {inQuarter.length === 0 ? (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-bark-50 px-4 py-3 text-sm text-bark-500">
+        <div className="animate-enter mt-4 flex items-center gap-3 rounded-2xl bg-bark-50 px-4 py-3 text-sm text-bark-500">
           <Logo variant="green" decorative className="size-10 shrink-0 opacity-80" />
           <p>
             Nothing planned for {quarter} yet. Open a course and press <span className="font-bold">+ Add</span> on a
@@ -124,9 +130,9 @@ export function Calendar() {
       ) : (
         <ul className="mt-4 space-y-1 border-t border-bark-100 pt-3 text-sm">
           {inQuarter.map((p) => (
-            <li key={p.key} className="flex items-center justify-between gap-2">
+            <li key={p.key} className="animate-enter flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">
-                <span className="font-bold text-redwood-800">
+                <span className="font-label font-bold text-redwood-800">
                   {p.subject} {p.code}
                 </span>{' '}
                 <span className="text-bark-600">
@@ -141,7 +147,7 @@ export function Calendar() {
 
       <div className="mt-4 border-t border-bark-100 pt-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-bark-700">Busy times</h3>
+          <h3 className="text-base font-bold text-bark-700">Busy times</h3>
           {!addingBusy && (
             <button
               type="button"
@@ -166,7 +172,7 @@ export function Calendar() {
         ) : (
           <ul className="mt-2 space-y-1 text-sm">
             {busy.map((b) => (
-              <li key={b.id} className="flex items-center justify-between gap-2">
+              <li key={b.id} className="animate-enter flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate">
                   <span className="font-bold text-bark-700">{b.label}</span>{' '}
                   <span className="text-bark-500">

@@ -106,12 +106,12 @@ export function visibleDays(blocks: CalendarBlock[]): string[] {
 }
 
 const COURSE_COLORS = [
-  'bg-redwood-100 border-redwood-500 text-redwood-900',
-  'bg-bark-100 border-bark-500 text-bark-900',
-  'bg-lime-100 border-lime-600 text-lime-950',
-  'bg-orange-100 border-orange-700 text-orange-950',
-  'bg-emerald-100 border-emerald-700 text-emerald-950',
-  'bg-amber-100 border-amber-700 text-amber-950',
+  'bg-redwood-100 text-redwood-900',
+  'bg-bark-100 text-bark-900',
+  'bg-lime-100 text-lime-950',
+  'bg-orange-100 text-orange-950',
+  'bg-emerald-100 text-emerald-950',
+  'bg-amber-100 text-amber-950',
 ]
 
 // A stable color per course, so all of a course's sections match.

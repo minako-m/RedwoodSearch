@@ -58,9 +58,9 @@ export function Browse({ initialFilters = {} }: { initialFilters?: SearchFilters
   return (
     <>
       <div ref={top} className="mb-4 flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-extrabold text-redwood-800">Browse courses</h1>
+        <h1 className="font-display text-4xl font-black tracking-tight text-redwood-800">Browse courses</h1>
         {results && (
-          <span className="rounded-full bg-redwood-50 px-3 py-1 text-sm font-semibold text-redwood-700">
+          <span className="animate-pop rounded-full bg-redwood-50 px-3 py-1 font-label text-sm font-semibold text-redwood-700">
             {isEmpty(cleaned(filters))
               ? `${results.total.toLocaleString()} courses offered in 2026–27`
               : `${results.total.toLocaleString()} ${results.total === 1 ? 'course matches' : 'courses match'}`}
@@ -75,11 +75,11 @@ export function Browse({ initialFilters = {} }: { initialFilters?: SearchFilters
         <p className="animate-pulse text-center text-bark-500">Gathering courses…</p>
       )}
       {results && (
-        <div className={state.status === 'loading' ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+        <div className={`transition-opacity duration-300 ${state.status === 'loading' ? 'opacity-60' : ''}`}>
           {results.courses.length > 0 ? (
             <CourseList courses={results.courses} />
           ) : (
-            <div className="flex flex-col items-center gap-3 rounded-3xl bg-white px-4 py-10 text-center text-bark-500">
+            <div className="animate-enter flex flex-col items-center gap-3 rounded-3xl bg-white px-4 py-10 text-center text-bark-500">
               <Logo variant="green" decorative className="size-16 opacity-80" />
               <p>No courses match these filters. Try removing one.</p>
             </div>

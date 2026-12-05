@@ -40,7 +40,7 @@ export function BusyTimeForm({ onAdd, onCancel }: { onAdd: (busy: BusyTime) => v
     setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day]))
 
   return (
-    <form onSubmit={onSubmit} aria-label="Add busy time" className="mt-3 space-y-3 rounded-2xl bg-bark-50 p-3 text-sm">
+    <form onSubmit={onSubmit} aria-label="Add busy time" className="animate-enter mt-3 space-y-3 rounded-2xl bg-bark-50 p-3 text-sm">
       <label className="block">
         <span className="font-semibold text-bark-700">What is it?</span>
         <input
@@ -61,7 +61,7 @@ export function BusyTimeForm({ onAdd, onCancel }: { onAdd: (busy: BusyTime) => v
               type="button"
               aria-pressed={days.includes(day)}
               onClick={() => toggle(day)}
-              className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-bold ${
+              className={`cursor-pointer rounded-full px-2.5 py-1 font-label text-xs font-bold ${
                 days.includes(day) ? 'bg-redwood-600 text-cream' : 'bg-white text-bark-600 hover:bg-bark-100'
               }`}
             >

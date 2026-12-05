@@ -74,11 +74,11 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
       <ul className="flex-1 space-y-4 p-5">
         {messages.map((message, i) =>
           message.from === 'student' ? (
-            <li key={i} className="flex justify-end">
+            <li key={i} className="animate-enter flex justify-end">
               <p className="max-w-[80%] rounded-2xl rounded-tr-sm bg-bark-100 px-4 py-2 text-bark-900">{message.text}</p>
             </li>
           ) : (
-            <li key={i} className="flex items-start gap-2">
+            <li key={i} className="animate-enter flex items-start gap-2">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-redwood-700">
                 <Logo variant="white" decorative className="size-6" />
               </span>
@@ -113,12 +113,13 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
 
       {messages.length === 1 && (
         <div className="flex flex-wrap gap-2 px-5 pb-3">
-          {EXAMPLES.map((example) => (
+          {EXAMPLES.map((example, i) => (
             <button
               key={example}
               type="button"
               onClick={() => void send(example)}
-              className="cursor-pointer rounded-full border border-redwood-200 px-3 py-1 text-sm text-redwood-700 hover:bg-redwood-50"
+              style={{ animationDelay: `${200 + i * 80}ms` }}
+              className="animate-enter cursor-pointer rounded-full border border-redwood-200 px-3 py-1 text-sm text-redwood-700 hover:bg-redwood-50"
             >
               {example}
             </button>
@@ -181,7 +182,7 @@ function SearchReply({
             <p className="text-sm font-semibold">I searched for:</p>
             <ul aria-label="Filters" className="mt-2 flex flex-wrap gap-1.5">
               {labels.map((label) => (
-                <li key={label} className="rounded-full bg-white px-2.5 py-0.5 text-sm font-semibold text-redwood-700">
+                <li key={label} className="animate-pop rounded-full bg-white px-2.5 py-0.5 font-label text-sm font-semibold text-redwood-700">
                   {label}
                 </li>
               ))}

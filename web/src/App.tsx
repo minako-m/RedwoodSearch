@@ -42,14 +42,14 @@ function App() {
         <NavBar tab={tab} onChange={setTab} />
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
           <main className="min-w-0">
-            <div hidden={tab !== 'browse'}>
+            <div hidden={tab !== 'browse'} className="animate-enter">
               <Browse key={browse.version} initialFilters={browse.filters} />
             </div>
-            <div hidden={tab !== 'assistant'}>
+            <div hidden={tab !== 'assistant'} className="animate-enter">
               <Assistant onOpenInBrowse={openInBrowse} />
             </div>
           </main>
-          <aside className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
+          <aside className="animate-enter [animation-delay:120ms] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
             <Calendar />
           </aside>
         </div>
