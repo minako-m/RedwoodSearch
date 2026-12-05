@@ -38,8 +38,8 @@ The AI assistant uses Claude Haiku 5.5. It can search and propose calendar chang
 Y to my winter schedule"); a change is only applied when the student clicks Apply. Conflicts are checked
 when the student asks for things to fit, and only new conflicts count. Put your key in `.env` (`ANTHROPIC_API_KEY=...`; it's
 gitignored) and set a monthly spend limit on it in the Anthropic Console. The regular tests never call
-Claude. `make eval` runs the accuracy test (72 questions, including follow-ups, against the real API, ~1¢, target ≥ 90%); run
-it after changing Claude's instructions or the search filters. `make eval-chat` runs 16 calendar-chat
+Claude. `make eval` runs the accuracy test (76 questions, including follow-ups, against the real API, ~1¢, target ≥ 90%); run
+it after changing Claude's instructions or the search filters. `make eval-chat` runs 17 calendar-chat
 scenarios and checks every course code, time, and unit count in the replies against the database (needs
 `make seed-full`; a few cents).
 

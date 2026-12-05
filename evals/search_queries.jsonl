@@ -70,3 +70,7 @@
 {"history": ["poetry classes"], "q": "never mind, show me classes in the music department", "expect": {"subjects": ["MUSIC"]}}
 {"history": ["classes about children", "only undergrad ones"], "q": "in the psych department", "expect": {"keywords": [["children", "child", "childhood"]], "careers": ["UG"], "subjects": ["PSYCH"]}}
 {"history": ["3-4 unit econ classes"], "q": "make it exactly 5 units", "expect": {"subjects": ["ECON"], "units_min": 5, "units_max": 5}}
+{"q": "suggest 100+ level systems classes in cs", "expect": {"subjects": ["CS"], "min_number": 100, "keywords": [["systems", "computer systems"]]}}
+{"q": "upper-division econ classes", "expect": {"subjects": ["ECON"], "min_number": 100}}
+{"q": "200+ level history classes in spring", "expect": {"subjects": ["HISTORY"], "min_number": 200, "quarters": ["Spring"]}}
+{"history": ["suggest 100+ level systems classes in cs"], "q": "which ones are offered in winter?", "expect": {"subjects": ["CS"], "min_number": 100, "quarters": ["Winter"], "keywords": [["systems", "computer systems"]]}}

@@ -88,6 +88,17 @@ def test_intro_psych_without_hard_prerequisites(client: TestClient) -> None:
     assert all(int("".join(c for c in n.split()[1] if c.isdigit())) <= 99 for n in found)
 
 
+def number(name: str) -> int:
+    return int("".join(c for c in name.split()[1] if c.isdigit()))
+
+
+def test_minimum_course_number(client: TestClient) -> None:
+    every_cs = names(search(client, page_size=50, subjects=["CS"]))
+    found = names(search(client, page_size=50, subjects=["CS"], min_course_number=100))
+    assert any(number(n) < 100 for n in every_cs)  # the filter has something to drop
+    assert "CS 161" in found and all(number(n) >= 100 for n in found)
+
+
 def test_no_prerequisites_excludes_required(client: TestClient, snapshot_db: Any) -> None:
     required = {
         f"{s} {c}"

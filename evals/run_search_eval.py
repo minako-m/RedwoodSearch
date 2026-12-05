@@ -66,6 +66,11 @@ def check(case: dict[str, Any], parsed: ParsedQuery, known: set[str]) -> list[st
     want_intro = expect.get("intro", False)
     if (filters["max_course_number"] == 99) != want_intro:
         problems.append(f"intro: expected {want_intro}, got {filters['max_course_number'] == 99}")
+    if filters["min_course_number"] != expect.get("min_number"):
+        problems.append(
+            f"min course number: expected {expect.get('min_number')},"
+            f" got {filters['min_course_number']}"
+        )
     if "code" in expect:
         if (filters["query"] or "").upper() != expect["code"].upper():
             problems.append(f"course code: expected {expect['code']}, got {filters['query']}")

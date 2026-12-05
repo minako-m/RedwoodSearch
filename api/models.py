@@ -125,6 +125,9 @@ class SearchFilters(BaseModel):
     max_course_number: int | None = Field(
         default=None, ge=0, le=999, description="Course number at most this, e.g. 99 for intro."
     )
+    min_course_number: int | None = Field(
+        default=None, ge=0, le=999, description="Course number at least this, e.g. 100 for 100+."
+    )
     careers: list[Career] = Field(default=[], description='Course level, e.g. ["UG"].')
     days_off: list[DayName] = Field(
         default=[], description="Must not meet on these days, e.g. Fridays free."

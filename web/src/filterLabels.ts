@@ -28,6 +28,7 @@ export function filterLabels(f: SearchFilters): string[] {
     ...(f.gers ?? []),
     f.no_prerequisites ? 'No prerequisites' : null,
     f.max_course_number === 99 ? 'Intro (under 100)' : null,
+    f.min_course_number != null ? `${f.min_course_number}+ level` : null,
     ...(f.careers ?? []).map((c) => CAREERS[c] ?? c),
     ...(f.days_off ?? []).map((d) => `No ${d}`),
     f.start_after != null ? `Starts after ${formatTime(f.start_after)}` : null,

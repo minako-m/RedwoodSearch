@@ -62,6 +62,7 @@ class FakeParser:
         return ParsedQuery(
             course_code=None, keywords=["algorithms"], subjects=["CS"], quarters=[],
             units_min=None, units_max=None, gers=[], no_prerequisites=False, intro_only=False,
+            min_course_number=None,
             careers=[], days_off=[], start_after=None, end_before=None,
         )  # fmt: skip
 

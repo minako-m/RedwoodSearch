@@ -107,6 +107,9 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
     if f.max_course_number is not None:
         params["max_number"] = f.max_course_number
         where.append(sql.SQL("substring(l.code from '^[0-9]+')::int <= %(max_number)s"))
+    if f.min_course_number is not None:
+        params["min_number"] = f.min_course_number
+        where.append(sql.SQL("substring(l.code from '^[0-9]+')::int >= %(min_number)s"))
     if f.careers:
         params["careers"] = list(f.careers)
         where.append(sql.SQL("l.career = ANY(%(careers)s)"))

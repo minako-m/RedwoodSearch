@@ -8,8 +8,8 @@ Each scenario passes only if both hold:
   checked for conflicts), or no proposal, or a search with the expected department.
 - **Grounded reply** (the spec's grounding metric, target 0 violations): every course code in
   Claude's reply is in the catalog; every time it mentions ("1:30 PM") belongs to a section of a
-  course involved (mentioned, planned, or proposed) or a busy time; every unit count belongs to
-  such a course.
+  course involved (mentioned, planned, proposed, or in the search results) or a busy time; every
+  unit count belongs to such a course.
 """
 
 import json
@@ -121,6 +121,8 @@ def grounding_problems(
         involved.add((subject, code))
     if response.proposal:
         involved |= {(p.subject, p.code) for p in response.proposal.add + response.proposal.remove}
+    if response.search:  # the database results Claude saw, also shown to the student as cards
+        involved |= {(c.subject, c.code) for c in response.search.results.courses}
     times, units = _course_facts(conn, involved)
     for busy in request.busy_times:
         times |= {busy.start_minute, busy.end_minute}
@@ -145,6 +147,17 @@ def action_problems(case: dict[str, Any], response: ChatResponse) -> list[str]:
         problems.append("expected no proposal, got one")
     if expect.get("no_search") and response.search:
         problems.append("expected no search, got one")
+    # After a plain search the cards show the courses; with a proposal, naming alternatives is fine.
+    if response.search and not proposal and len(set(_CODE.findall(response.reply))) > 2:
+        problems.append("listed courses in the reply instead of leaving them to the cards")
+    for key, field_name in (
+        ("search_quarters", "quarters"),
+        ("search_min_number", "min_course_number"),
+    ):
+        if key in expect:
+            got = getattr(response.search.filters, field_name) if response.search else None
+            if got != expect[key]:
+                problems.append(f"search {field_name}: expected {expect[key]}, got {got}")
     if "search_subjects" in expect:
         got = response.search.filters.subjects if response.search else None
         if got is None or not set(expect["search_subjects"]) <= set(got):

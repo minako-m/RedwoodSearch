@@ -252,6 +252,17 @@ describe('Search and paging', () => {
     expect(await screen.findByText('8,851 courses match')).toBeInTheDocument()
   })
 
+  it('"Intro" and "100+ level" exclude each other', async () => {
+    const fetch = mockApi({})
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Intro (under 100)' }))
+    fireEvent.click(screen.getByRole('button', { name: '100+ level' }))
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({ min_course_number: 100 }),
+    )
+    expect(screen.getByRole('button', { name: 'Intro (under 100)' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('sends chip filters and resets to page 1', async () => {
     const fetch = mockApi({}, 200, 45)
     render(<App />)

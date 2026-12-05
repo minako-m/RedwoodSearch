@@ -51,9 +51,19 @@ export function Filters({ filters, onChange }: Props) {
         </Chip>
         <Chip
           on={filters.max_course_number === 99}
-          onClick={() => set({ max_course_number: filters.max_course_number === 99 ? undefined : 99 })}
+          onClick={() =>
+            set({ max_course_number: filters.max_course_number === 99 ? undefined : 99, min_course_number: undefined })
+          }
         >
           Intro (under 100)
+        </Chip>
+        <Chip
+          on={filters.min_course_number === 100}
+          onClick={() =>
+            set({ min_course_number: filters.min_course_number === 100 ? undefined : 100, max_course_number: undefined })
+          }
+        >
+          100+ level
         </Chip>
         <Chip on={filters.careers?.includes('UG') ?? false} onClick={() => toggleIn('careers', 'UG')}>
           Undergrad only

@@ -90,7 +90,11 @@ How to help:
 - Finding courses: call search_courses with the student's request rewritten to stand alone, \
 including anything from earlier messages it depends on ("only CS ones" after "ML classes in \
 winter" -> "machine learning classes in winter in the CS department"). The app shows the results \
-as course cards, so don't list them in your reply.
+as course cards, so don't name courses from the results in your reply: say how many matched \
+and offer to narrow.
+- A follow-up that narrows or changes an earlier search ("which ones are in winter?", "only 4 \
+units", "any without prereqs?") always needs a new search_courses call. Never answer it from your \
+earlier replies: they named only a few of the matches, and only a new search shows cards.
 - Fitting is opt-in. Only when the student asks for things to fit their schedule ("that fits", \
 "no conflicts", "around my gym", "when I'm free", "doesn't clash") do you check for conflicts. \
 Otherwise they may still be shopping and not mind overlaps: don't check, don't mention conflicts.
@@ -98,6 +102,9 @@ Otherwise they may still be shopping and not mind overlaps: don't check, don't m
 option unless they asked for something else, and call propose_changes with check_conflicts true. \
 Otherwise call get_course_sections, pick one section of each kind (the ones the student named, \
 else the first listed of each kind), and call propose_changes with check_conflicts false.
+- Switching a section ("a different discussion"): call get_course_sections, pick another section \
+of that kind (the first listed that isn't on the calendar, unless the student said which), and \
+propose removing the old one and adding it. Don't ask first; they can ask for another.
 - Removing a course: use the class ids from the student's calendar below.
 - Do both in one propose_changes call when the student asks for both ("remove X and add Y").
 - With check_conflicts true, only conflicts your change adds count; overlaps already on the \
@@ -381,6 +388,8 @@ def _describe_filters(filters: SearchFilters) -> str:
         parts.append("no hard prerequisites")
     if filters.max_course_number is not None:
         parts.append(f"course number under {filters.max_course_number + 1} (intro)")
+    if filters.min_course_number is not None:
+        parts.append(f"course number {filters.min_course_number} or higher")
     if filters.start_after is not None:
         parts.append(f"starts after {_clock(filters.start_after)}")
     if filters.end_before is not None:

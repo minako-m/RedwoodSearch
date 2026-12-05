@@ -49,6 +49,9 @@ class ParsedQuery(BaseModel):
     gers: list[WaysCode] = Field(description="Requirements the course must satisfy (any of).")
     no_prerequisites: bool
     intro_only: bool = Field(description="Introductory / lower-division (course number under 100).")
+    min_course_number: int | None = Field(
+        description='Course number at least this: "100+ level" -> 100, "upper-division" -> 100.'
+    )
     careers: list[Literal["UG", "GR", "MED", "LAW", "GSB"]]
     days_off: list[Literal["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]]
     start_after: str | None = Field(description='24-hour "HH:MM": no meetings before this time.')
@@ -87,6 +90,8 @@ FR = Formal Reasoning, SI = Social Inquiry, SMA = Scientific Method and Analysis
 "social inquiry" -> ["WAY-SI"]. Also "Writing 1"/"Writing 2" (PWR), "Language", "THINK", "College".
 - no_prerequisites: "no prereqs", "no prerequisites", "no experience needed", "for beginners".
 - intro_only: "intro", "introductory", "beginner", "first-year friendly", "lower-division".
+- min_course_number: "100+ level", "100-level and up", "upper-division", "advanced undergrad" -> \
+100. "200+ level" -> 200. Otherwise null. "graduate" alone is a career, not a number.
 - careers: only if the student says "undergrad" (UG) or "grad"/"graduate" (GR), etc.
 - days_off: "Fridays free" / "no Friday classes" -> ["Fri"]. "only Tuesdays and Thursdays" -> \
 ["Mon", "Wed", "Fri"].
@@ -254,6 +259,7 @@ def parsed_from_filters(filters: SearchFilters) -> ParsedQuery:
         gers=[g for g in filters.gers if g in WAYS_CODES],
         no_prerequisites=filters.no_prerequisites,
         intro_only=filters.max_course_number is not None and filters.max_course_number <= 99,
+        min_course_number=filters.min_course_number,
         careers=list(filters.careers),
         days_off=list(filters.days_off),
         start_after=_clock(filters.start_after),
@@ -285,6 +291,7 @@ def to_filters(parsed: ParsedQuery, known_subjects: set[str]) -> SearchFilters:
         "gers": list(dict.fromkeys(parsed.gers)),
         "no_prerequisites": parsed.no_prerequisites,
         "max_course_number": 99 if parsed.intro_only else None,
+        "min_course_number": parsed.min_course_number,
         "careers": list(dict.fromkeys(parsed.careers)),
         "days_off": list(dict.fromkeys(parsed.days_off)),
         "start_after": _minutes(parsed.start_after),

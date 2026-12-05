@@ -166,6 +166,7 @@ export type SearchFilters = {
   gers?: string[]
   no_prerequisites?: boolean
   max_course_number?: number
+  min_course_number?: number
   careers?: string[]
   days_off?: string[]
   start_after?: number // minutes since midnight

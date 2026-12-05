@@ -30,6 +30,7 @@ NOTHING: dict[str, Any] = {
     "units_max": None,
     "gers": [],
     "no_prerequisites": False,
+    "min_course_number": None,
     "intro_only": False,
     "careers": [],
     "days_off": [],
@@ -102,6 +103,9 @@ def test_filters_round_trip_back_to_what_claude_said() -> None:
         end_before="15:30",
     )
     assert parsed_from_filters(to_filters(original, {"CS"})) == original
+    upper = parsed(subjects=["CS"], min_course_number=100)
+    assert to_filters(upper, {"CS"}).min_course_number == 100
+    assert parsed_from_filters(to_filters(upper, {"CS"})) == upper
     code = parsed(course_code="CS 106B")
     assert parsed_from_filters(to_filters(code, set())) == code
 
