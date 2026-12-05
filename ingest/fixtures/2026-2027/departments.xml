@@ -1,0 +1,556 @@
+
+<schools>
+
+			<school name="Department of Athletics, Physical Education and Recreation">
+
+						<department longname="Athletics and Club Sports" name="ATHLETIC" />
+
+						<department longname="Horse" name="HORSE" />
+
+						<department longname="Kinesiology" name="KIN" />
+
+						<department longname="Outdoor Education" name="OUTDOOR" />
+
+						<department longname="Physical Wellness" name="PHYSWELL" />
+
+			</school>
+
+			<school name="Doerr School of Sustainability">
+
+						<department longname="Earth Systems" name="EARTHSYS" />
+
+						<department longname="Energy Science and Engineering" name="ENERGY" />
+
+						<department longname="Environment and Resources" name="ENVRES" />
+
+						<department longname="Environmental Behavioral Science" name="EBS" />
+
+						<department longname="Earth and Planetary Sciences" name="EPS" />
+
+						<department longname="Earth System Science" name="ESS" />
+
+						<department longname="Global Environmental Policy" name="GEP" />
+
+						<department longname="Oceans" name="OCEANS" />
+
+						<department longname="Geophysics" name="GEOPHYS" />
+
+						<department longname="Sustainability" name="SUSTAIN" />
+
+						<department longname="Sustainability Science and Practice" name="SUST" />
+
+			</school>
+
+			<school name="Graduate School of Business">
+
+						<department longname="Accounting" name="ACCT" />
+
+						<department longname="Action Learning Programs" name="ALP" />
+
+						<department longname="Business General Pathways" name="BUSGEN" />
+
+						<department longname="Economic Analysis &amp; Policy" name="MGTECON" />
+
+						<department longname="Finance" name="FINANCE" />
+
+						<department longname="GSB General &amp; Interdisciplinary" name="GSBGEN" />
+
+						<department longname="GSB Interdisciplinary" name="GSBGID" />
+
+						<department longname="Human Resource Management" name="HRMGT" />
+
+						<department longname="Marketing" name="MKTG" />
+
+						<department longname="Operations Information &amp; Technology" name="OIT" />
+
+						<department longname="Organizational Behavior" name="OB" />
+
+						<department longname="Political Economics" name="POLECON" />
+
+						<department longname="Strategic Management" name="STRAMGT" />
+
+			</school>
+
+			<school name="School of Education">
+
+						<department longname="Education" name="EDUC" />
+
+			</school>
+
+			<school name="School of Engineering">
+
+						<department longname="Aeronautics &amp; Astronautics" name="AA" />
+
+						<department longname="Bioengineering" name="BIOE" />
+
+						<department longname="Chemical Engineering" name="CHEMENG" />
+
+						<department longname="Civil &amp; Environmental Engineering" name="CEE" />
+
+						<department longname="Computational &amp; Mathematical Engineering" name="CME" />
+
+						<department longname="Computer Science" name="CS" />
+
+						<department longname="Design" name="DESIGN" />
+
+						<department longname="Design Institute" name="DESINST" />
+
+						<department longname="Electrical Engineering" name="EE" />
+
+						<department longname="Engineering" name="ENGR" />
+
+						<department longname="Management Science &amp; Engineering" name="MS&amp;E" />
+
+						<department longname="Materials Science &amp; Engineer" name="MATSCI" />
+
+						<department longname="Mechanical Engineering" name="ME" />
+
+						<department longname="Scientific Computing &amp; Comput&#039;l Math" name="SCCM" />
+
+			</school>
+
+			<school name="School of Humanities &amp; Sciences">
+
+						<department longname="African &amp; African American Studies" name="AFRICAAM" />
+
+						<department longname="African &amp; Middle Eastern Languages" name="AMELANG" />
+
+						<department longname="Amharic" name="AMHRLANG" />
+
+						<department longname="American Sign Language" name="ASLLANG" />
+
+						<department longname="American Studies" name="AMSTUD" />
+
+						<department longname="Anthropology" name="ANTHRO" />
+
+						<department longname="Applied Physics" name="APPPHYS" />
+
+						<department longname="Arabic Language" name="ARABLANG" />
+
+						<department longname="Archaeology" name="ARCHLGY" />
+
+						<department longname="Armenian" name="ARMELANG" />
+
+						<department longname="Art History" name="ARTHIST" />
+
+						<department longname="Art Studio" name="ARTSTUDI" />
+
+						<department longname="Arts Institute" name="ARTSINST" />
+
+						<department longname="Asian American Studies" name="ASNAMST" />
+
+						<department longname="Biology" name="BIO" />
+
+						<department longname="Biology/Hopkins Marine" name="BIOHOPK" />
+
+						<department longname="Biophysics" name="BIOPHYS" />
+
+						<department longname="Catalan Language Courses" name="CATLANG" />
+
+						<department longname="Chemistry" name="CHEM" />
+
+						<department longname="Cherokee" name="CHRKELNG" />
+
+						<department longname="Chicana/o-Latina/o Studies" name="CHILATST" />
+
+						<department longname="Chinese" name="CHINA" />
+
+						<department longname="Chinese Language" name="CHINLANG" />
+
+						<department longname="Classics" name="CLASSICS" />
+
+						<department longname="Communication" name="COMM" />
+
+						<department longname="Comparative Literature" name="COMPLIT" />
+
+						<department longname="Comparative Studies in Race &amp; Ethnicity" name="CSRE" />
+
+						<department longname="Czech" name="CZECLANG" />
+
+						<department longname="Dance" name="DANCE" />
+
+						<department longname="Data Science" name="DATASCI" />
+
+						<department longname="Division of Literatures, Cultures, &amp; Languages" name="DLCL" />
+
+						<department longname="Drama" name="TAPS" />
+
+						<department longname="Dutch" name="DUTCHLNG" />
+
+						<department longname="East Asian Languages &amp; Cultures" name="EALC" />
+
+						<department longname="East Asian Studies" name="EASTASN" />
+
+						<department longname="Economics" name="ECON" />
+
+						<department longname="English" name="ENGLISH" />
+
+						<department longname="English for Speakers of Other Languages" name="ESOLLANG" />
+
+						<department longname="Ethics in Society" name="ETHICSOC" />
+
+						<department longname="Feminist, Gender and Sexuality Studies" name="FEMGEN" />
+
+						<department longname="Filipino" name="FILILANG" />
+
+						<department longname="Film and Media Studies" name="FILMEDIA" />
+
+						<department longname="Film Production" name="FILMPROD" />
+
+						<department longname="Finnish" name="FINNLANG" />
+
+						<department longname="French Language" name="FRENLANG" />
+
+						<department longname="French Studies" name="FRENCH" />
+
+						<department longname="German Language" name="GERLANG" />
+
+						<department longname="German Studies" name="GERMAN" />
+
+						<department longname="Global Studies" name="GLOBAL" />
+
+						<department longname="Gujarati" name="GUJARLNG" />
+
+						<department longname="Haitian Creole" name="HAITLANG" />
+
+						<department longname="Hawaiian" name="HAWALANG" />
+
+						<department longname="Hebrew" name="HEBRLANG" />
+
+						<department longname="Hindi" name="HINDLANG" />
+
+						<department longname="History" name="HISTORY" />
+
+						<department longname="History &amp; Philosophy of Science" name="HPS" />
+
+						<department longname="Hittite" name="HITTLANG" />
+
+						<department longname="Hungarian" name="HNGRLANG" />
+
+						<department longname="Human Biology" name="HUMBIO" />
+
+						<department longname="Human Rights" name="HUMRTS" />
+
+						<department longname="Humanities &amp; Sciences" name="HUMSCI" />
+
+						<department longname="Humanities Core" name="HUMCORE" />
+
+						<department longname="Iberian &amp; Latin American Cultures" name="ILAC" />
+
+						<department longname="Igbo" name="IGBOLANG" />
+
+						<department longname="Institute for International Studies (FSI)" name="IIS" />
+
+						<department longname="International Policy" name="INTLPOL" />
+
+						<department longname="International Relations" name="INTNLREL" />
+
+						<department longname="Inupiaq" name="INUPQLNG" />
+
+						<department longname="Italian Language" name="ITALLANG" />
+
+						<department longname="Italian Studies" name="ITALIAN" />
+
+						<department longname="Japanese" name="JAPAN" />
+
+						<department longname="Japanese Language" name="JAPANLNG" />
+
+						<department longname="Jewish Studies" name="JEWISHST" />
+
+						<department longname="Kazakh" name="KAZKHLNG" />
+
+						<department longname="Khmer" name="KHMRLANG" />
+
+						<department longname="Kinyarwanda" name="KINYLANG" />
+
+						<department longname="Korean" name="KOREA" />
+
+						<department longname="Korean Language" name="KORLANG" />
+
+						<department longname="Lakota" name="LAKOTLNG" />
+
+						<department longname="Latin American Studies" name="LATINAM" />
+
+						<department longname="Linguistics" name="LINGUIST" />
+
+						<department longname="Luganda" name="LUGALANG" />
+
+						<department longname="Master of Liberal Arts" name="MLA" />
+
+						<department longname="Mathematical &amp; Computational Science" name="MCS" />
+
+						<department longname="Mathematics" name="MATH" />
+
+						<department longname="Medieval Studies" name="MEDVLST" />
+
+						<department longname="Modern Greek" name="GREELANG" />
+
+						<department longname="Modern Thought &amp; Literature" name="MTL" />
+
+						<department longname="Music" name="MUSIC" />
+
+						<department longname="Nahuatl" name="NAHUALNG" />
+
+						<department longname="Native American Studies" name="NATIVEAM" />
+
+						<department longname="Navajo" name="NVJOLANG" />
+
+						<department longname="Oromo" name="OROMLANG" />
+
+						<department longname="Persian" name="PERSLANG" />
+
+						<department longname="Philosophy" name="PHIL" />
+
+						<department longname="Physics" name="PHYSICS" />
+
+						<department longname="Polish" name="POLSHLNG" />
+
+						<department longname="Political Science" name="POLISCI" />
+
+						<department longname="Portuguese Language" name="PORTLANG" />
+
+						<department longname="Psychology" name="PSYCH" />
+
+						<department longname="Public Policy" name="PUBLPOL" />
+
+						<department longname="Punjabi" name="PUNJLANG" />
+
+						<department longname="Quechua" name="QUECHLNG" />
+
+						<department longname="Religious Studies" name="RELIGST" />
+
+						<department longname="Romanian" name="ROMALANG" />
+
+						<department longname="Russian" name="RUSSLANG" />
+
+						<department longname="Russian, East European, &amp; Eurasian Studies" name="REES" />
+
+						<department longname="Samoan" name="SAMOALNG" />
+
+						<department longname="Sanskrit" name="SNSKTLNG" />
+
+						<department longname="Science, Technology, &amp; Society" name="STS" />
+
+						<department longname="Serbian" name="SERBLANG" />
+
+						<department longname="Slavic Studies" name="SLAVIC" />
+
+						<department longname="Slovenian" name="SLVNLANG" />
+
+						<department longname="Sociology" name="SOC" />
+
+						<department longname="Spanish Language" name="SPANLANG" />
+
+						<department longname="Spanish, Portuguese, &amp; Catalan Literature" name="ILAC" />
+
+						<department longname="Special Language Program" name="SPECLANG" />
+
+						<department longname="Stanford in Washington" name="SIW" />
+
+						<department longname="Statistics" name="STATS" />
+
+						<department longname="Swahili" name="SWAHLANG" />
+
+						<department longname="Symbolic Systems" name="SYMSYS" />
+
+						<department longname="Tamil" name="TAMILANG" />
+
+						<department longname="Theater and Performance Studies" name="TAPS" />
+
+						<department longname="Tibetan Language" name="TIBETLNG" />
+
+						<department longname="Tigrinya" name="TIGRYLNG" />
+
+						<department longname="Turkish" name="TURKLANG" />
+
+						<department longname="Twi" name="TWILANG" />
+
+						<department longname="Ukrainian" name="UKRNLANG" />
+
+						<department longname="Urban Studies" name="URBANST" />
+
+						<department longname="Urdu" name="URDULANG" />
+
+						<department longname="Uyghur" name="UYGHLANG" />
+
+						<department longname="Vietnamese" name="VIETLANG" />
+
+						<department longname="Yiddish" name="YDDSHLNG" />
+
+						<department longname="Yoruba" name="YORULANG" />
+
+						<department longname="Yup&#039;ik" name="YUPKLANG" />
+
+						<department longname="Zulu" name="ZULULANG" />
+
+			</school>
+
+			<school name="Law School">
+
+						<department longname="Law" name="LAW" />
+
+						<department longname="Law, Nonprofessional" name="LAWGEN" />
+
+			</school>
+
+			<school name="School of Medicine">
+
+						<department longname="Anesthesia" name="ANES" />
+
+						<department longname="Biochemistry" name="BIOC" />
+
+						<department longname="Biomedical Data Science" name="BMDS" />
+
+						<department longname="Biomedical Physics" name="BMP" />
+
+						<department longname="Biosciences Interdisciplinary" name="BIOS" />
+
+						<department longname="Cancer Biology" name="CBIO" />
+
+						<department longname="Cardiothoracic Surgery" name="CTS" />
+
+						<department longname="Chemical &amp; Systems Biology" name="CSB" />
+
+						<department longname="Community Health and Prevention Research" name="CHPR" />
+
+						<department longname="Comparative Medicine" name="COMPMED" />
+
+						<department longname="Dermatology" name="DERM" />
+
+						<department longname="Developmental Biology" name="DBIO" />
+
+						<department longname="Emergency Medicine" name="EMED" />
+
+						<department longname="Epidemiology" name="EPI" />
+
+						<department longname="Family and Community Medicine" name="FAMMED" />
+
+						<department longname="Genetics" name="GENE" />
+
+						<department longname="Health Research &amp; Policy" name="HRP" />
+
+						<department longname="Immunology" name="IMMUNOL" />
+
+						<department longname="Leadership Innovations" name="LEAD" />
+
+						<department longname="Lifeworks" name="LIFE" />
+
+						<department longname="Medicine" name="MED" />
+
+						<department longname="Medicine Interdisciplinary" name="INDE" />
+
+						<department longname="Microbiology &amp; Immunology" name="MI" />
+
+						<department longname="Molecular &amp; Cellular Physiology" name="MCP" />
+
+						<department longname="Neurobiology" name="NBIO" />
+
+						<department longname="Neurology &amp; Neurological Sciences" name="NENS" />
+
+						<department longname="Neurosciences Program" name="NEPR" />
+
+						<department longname="Neurosurgery" name="NSUR" />
+
+						<department longname="Obstetrics &amp; Gynecology" name="OBGYN" />
+
+						<department longname="Ophthalmology" name="OPHT" />
+
+						<department longname="Orthopedic Surgery" name="ORTHO" />
+
+						<department longname="Otolaryngology" name="OTOHNS" />
+
+						<department longname="Pathology" name="PATH" />
+
+						<department longname="Pediatrics" name="PEDS" />
+
+						<department longname="Physician Assistant Studies" name="PAS" />
+
+						<department longname="Psychiatry" name="PSYC" />
+
+						<department longname="Radiation Oncology" name="RADO" />
+
+						<department longname="Radiology" name="RAD" />
+
+						<department longname="School of Medicine General" name="SOMGEN" />
+
+						<department longname="Stem Cell Biology and Regenerative Medicine" name="STEMREM" />
+
+						<department longname="Structural Biology" name="SBIO" />
+
+						<department longname="Surgery" name="SURG" />
+
+						<department longname="Urology" name="UROL" />
+
+						<department longname="Wellness Education" name="WELLNESS" />
+
+			</school>
+
+			<school name="Office of Vice Provost for Undergraduate Education">
+
+						<department longname="Center for Teaching and Learning" name="CTL" />
+
+						<department longname="Civic, Liberal, and Global Education" name="COLLEGE" />
+
+						<department longname="Education as Self-Fashioning" name="ESF" />
+
+						<department longname="Immersion in the Arts" name="ITALIC" />
+
+						<department longname="Online Bridge Course" name="SOAR" />
+
+						<department longname="Oral Communications" name="ORALCOMM" />
+
+						<department longname="Overseas Studies General" name="OSPGEN" />
+
+						<department longname="Overseas Studies in Australia" name="OSPAUSTL" />
+
+						<department longname="Overseas Studies in Beijing" name="OSPBEIJ" />
+
+						<department longname="Overseas Studies in Berlin" name="OSPBER" />
+
+						<department longname="Overseas Studies in Cape Town" name="OSPCPTWN" />
+
+						<department longname="Overseas Studies in Florence" name="OSPFLOR" />
+
+						<department longname="Overseas Studies in Hong Kong" name="OSPHONGK" />
+
+						<department longname="Overseas Studies in Istanbul" name="OSPISTAN" />
+
+						<department longname="Overseas Studies in Kyoto" name="OSPKYOTO" />
+
+						<department longname="Overseas Studies in Kyoto (KCJS)" name="OSPKYOCT" />
+
+						<department longname="Overseas Studies in Madrid" name="OSPMADRD" />
+
+						<department longname="Overseas Studies in Oxford" name="OSPOXFRD" />
+
+						<department longname="Overseas Studies in Paris" name="OSPPARIS" />
+
+						<department longname="Overseas Studies in Santiago" name="OSPSANTG" />
+
+						<department longname="Residential Programs" name="RESPROG" />
+
+						<department longname="ROTC Air Force" name="ROTCAF" />
+
+						<department longname="ROTC Army" name="ROTCARMY" />
+
+						<department longname="ROTC Navy" name="ROTCNAVY" />
+
+						<department longname="Stanford in New York" name="SINY" />
+
+						<department longname="Structured Liberal Education" name="SLE" />
+
+						<department longname="Thinking Matters" name="THINK" />
+
+						<department longname="Undergraduate Advising and Research" name="UAR" />
+
+						<department longname="Writing &amp; Rhetoric, Program in" name="PWR" />
+
+			</school>
+
+			<school name="Office of Vice Provost for Teaching and Learning">
+
+						<department longname="Teaching and Learning" name="VPTL" />
+
+			</school>
+
+</schools>

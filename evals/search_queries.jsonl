@@ -1,0 +1,72 @@
+{"q": "cs106b", "expect": {"code": "CS 106B"}}
+{"q": "CS 106B", "expect": {"code": "CS 106B"}}
+{"q": "psych 1", "expect": {"code": "PSYCH 1"}}
+{"q": "math51", "expect": {"code": "MATH 51"}}
+{"q": "tell me about ECON 1", "expect": {"code": "ECON 1"}}
+{"q": "psych classes", "expect": {"subjects": ["PSYCH"]}}
+{"q": "computer science courses", "expect": {"subjects": ["CS"]}}
+{"q": "history classes in spring", "expect": {"subjects": ["HISTORY"], "quarters": ["Spring"]}}
+{"q": "human biology classes", "expect": {"subjects": ["HUMBIO"]}}
+{"q": "management science and engineering classes", "expect": {"subjects": ["MS&E"]}}
+{"q": "classes in the music department", "expect": {"subjects": ["MUSIC"]}}
+{"q": "classes about children", "expect": {"keywords": [["children", "child", "childhood"]]}}
+{"q": "something about climate change", "expect": {"keywords": [["climate", "climate change"]]}}
+{"q": "classes about machine learning", "expect": {"keywords": [["machine learning"]]}}
+{"q": "poetry classes", "expect": {"keywords": [["poetry", "poem", "poems", "poet"]]}}
+{"q": "courses about the ocean", "expect": {"keywords": [["ocean", "oceans", "marine", "sea"]]}}
+{"q": "classes about immigration", "expect": {"keywords": [["immigration", "immigrant", "immigrants", "migration"]]}}
+{"q": "space exploration", "expect": {"keywords": [["space", "space exploration", "astronomy", "astronautics"]]}}
+{"q": "a class about food", "expect": {"keywords": [["food", "foods", "cooking", "cuisine"]]}}
+{"q": "fun classes about children", "expect": {"keywords": [["children", "child", "childhood"]], "no_keywords": ["fun"]}}
+{"q": "easy classes", "expect": {}}
+{"q": "interesting psych classes", "expect": {"subjects": ["PSYCH"], "no_keywords": ["interesting"]}}
+{"q": "a chill creative expression class", "expect": {"gers": ["WAY-CE"], "no_keywords": ["chill"]}}
+{"q": "a light workload class on poetry", "expect": {"keywords": [["poetry", "poem", "poems", "poet"]], "no_keywords": ["light", "workload", "light workload"]}}
+{"q": "the best popular classes", "expect": {}}
+{"q": "classes in the fall", "expect": {"quarters": ["Autumn"]}}
+{"q": "winter quarter psych classes", "expect": {"subjects": ["PSYCH"], "quarters": ["Winter"]}}
+{"q": "what can I take next quarter", "expect": {"quarters": ["Winter"]}}
+{"q": "classes this quarter", "expect": {"quarters": ["Autumn"]}}
+{"q": "classes in spring or summer", "expect": {"quarters": ["Spring", "Summer"]}}
+{"q": "a 4-unit class", "expect": {"units_min": 4, "units_max": 4}}
+{"q": "3-4 unit classes", "expect": {"units_min": 3, "units_max": 4}}
+{"q": "classes worth at least 3 units", "expect": {"units_min": 3}}
+{"q": "1 or 2 unit classes", "expect": {"units_min": 1, "units_max": 2}}
+{"q": "a 5 unit CS class", "expect": {"subjects": ["CS"], "units_min": 5, "units_max": 5}}
+{"q": "a WAYS-SI class", "expect": {"gers": ["WAY-SI"]}}
+{"q": "something for the social inquiry requirement", "expect": {"gers": ["WAY-SI"]}}
+{"q": "formal reasoning classes", "expect": {"gers": ["WAY-FR"]}}
+{"q": "a class that fulfills ethical reasoning", "expect": {"gers": ["WAY-ER"]}}
+{"q": "a Writing 2 class", "expect": {"gers": ["Writing 2"]}}
+{"q": "classes that count for AQR or SMA", "expect": {"gers": ["WAY-AQR", "WAY-SMA"]}}
+{"q": "exploring difference and power classes", "expect": {"gers": ["WAY-EDP"]}}
+{"q": "intro psych with no prereqs", "expect": {"subjects": ["PSYCH"], "intro": true, "no_prerequisites": true}}
+{"q": "introductory CS classes", "expect": {"subjects": ["CS"], "intro": true}}
+{"q": "classes with no prerequisites", "expect": {"no_prerequisites": true}}
+{"q": "lower-division math classes", "expect": {"subjects": ["MATH"], "intro": true}}
+{"q": "undergrad econ classes", "expect": {"subjects": ["ECON"], "careers": ["UG"]}}
+{"q": "graduate CS classes", "expect": {"subjects": ["CS"], "careers": ["GR"]}}
+{"q": "classes that leave Fridays free", "expect": {"days_off": ["Fri"]}}
+{"q": "no Monday or Friday classes", "expect": {"days_off": ["Mon", "Fri"]}}
+{"q": "classes only on Tuesdays and Thursdays", "expect": {"days_off": ["Mon", "Wed", "Fri"]}}
+{"q": "nothing before 10am", "expect": {"start_after": 600}}
+{"q": "classes that are done by 3pm", "expect": {"end_before": 900}}
+{"q": "no morning classes", "expect": {"start_after": 720}}
+{"q": "no evening classes", "expect": {"end_before": 1080}}
+{"q": "classes that start after 1pm", "expect": {"start_after": 780}}
+{"q": "an interesting 3-4 unit class that fits around my lab and leaves Fridays free", "expect": {"units_min": 3, "units_max": 4, "days_off": ["Fri"], "no_keywords": ["interesting", "lab"]}}
+{"q": "a 4-unit class on cognition, free Fridays", "expect": {"keywords": [["cognition", "cognitive"]], "units_min": 4, "units_max": 4, "days_off": ["Fri"]}}
+{"q": "intro psych classes with no prerequisites in winter", "expect": {"subjects": ["PSYCH"], "intro": true, "no_prerequisites": true, "quarters": ["Winter"]}}
+{"q": "a WAYS-SI class next quarter, nothing before 10", "expect": {"gers": ["WAY-SI"], "quarters": ["Winter"], "start_after": 600}}
+{"q": "undergrad CS class on machine learning for 3 units in spring", "expect": {"subjects": ["CS"], "keywords": [["machine learning"]], "careers": ["UG"], "units_min": 3, "units_max": 3, "quarters": ["Spring"]}}
+{"q": "a 1 unit class about food", "expect": {"keywords": [["food", "foods", "cooking", "cuisine"]], "units_min": 1, "units_max": 1}}
+{"q": "hello", "expect": {}}
+{"q": "what's the weather like", "expect": {}}
+{"history": ["suggest ML classes in winter"], "q": "i want only those offered in the cs department", "expect": {"keywords": [["machine learning"]], "quarters": ["Winter"], "subjects": ["CS"]}}
+{"history": ["intro psych classes"], "q": "what about ones with no prerequisites", "expect": {"subjects": ["PSYCH"], "intro": true, "no_prerequisites": true}}
+{"history": ["a WAYS-SI class in winter"], "q": "actually make it spring", "expect": {"gers": ["WAY-SI"], "quarters": ["Spring"]}}
+{"history": ["classes about climate change"], "q": "nothing before 10am", "expect": {"keywords": [["climate", "climate change"]], "start_after": 600}}
+{"history": ["CS classes with no Friday meetings"], "q": "drop the friday thing", "expect": {"subjects": ["CS"]}}
+{"history": ["poetry classes"], "q": "never mind, show me classes in the music department", "expect": {"subjects": ["MUSIC"]}}
+{"history": ["classes about children", "only undergrad ones"], "q": "in the psych department", "expect": {"keywords": [["children", "child", "childhood"]], "careers": ["UG"], "subjects": ["PSYCH"]}}
+{"history": ["3-4 unit econ classes"], "q": "make it exactly 5 units", "expect": {"subjects": ["ECON"], "units_min": 5, "units_max": 5}}

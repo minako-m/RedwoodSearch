@@ -20,6 +20,9 @@ The calendar deliberately shows **no conflict UI** (overlaps are visible on the 
 checker (`core/schedule.py`, `POST /api/schedule/check`) is for suggestions; the calendar only uses it
 for the unit total. Suggestions (`core/suggest.py`, `POST /api/schedule/suggest`) only ever offer
 options that pass the checker; the AI assistant will reuse them.
+AI search (`api/nl_search.py`): Claude fills in `ParsedQuery` only; `to_filters` validates it into `SearchFilters`.
+Tests use a fake parser and must never call the real API. AI search: expand topic words into keywords for `SearchFilters.query`; ignore taste words ("fun",
+"easy") silently, with no UI note. Ranking by them needs student reviews (README → Future work).
 Catalog data is refreshed manually (no nightly job); derived fields are recomputed only when a
 description changes.
 
@@ -50,6 +53,7 @@ make fixture    # rebuild the test snapshot in ingest/fixtures from data/raw
 make api        # FastAPI on :8000
 make web        # Vite on :5173
 make check      # lint + typecheck + tests (what CI runs)
+make eval       # AI search accuracy test: calls the real Claude API (~1¢); run after changing prompts or filters
 ```
 
 Single checks: `uv run pytest`, `uv run ruff check .`, `uv run mypy`, `cd web && pnpm test|lint|typecheck`.

@@ -1,4 +1,4 @@
-.PHONY: setup db db-down migrate seed seed-full fetch fixture api web check check-api check-web
+.PHONY: setup db db-down migrate seed seed-full fetch fixture api web check check-api check-web eval
 
 setup:  ## Install all dependencies and git hooks
 	uv sync
@@ -45,3 +45,7 @@ check-web:  ## Lint, typecheck, and test the web side
 	cd web && pnpm lint
 	cd web && pnpm typecheck
 	cd web && pnpm test
+
+# Not part of `check`: calls the real Claude API (~2 cents) and needs credentials in .env.
+eval:  ## Accuracy test for plain-English search (target: 90% of questions give the expected filters)
+	uv run python -m evals.run_search_eval

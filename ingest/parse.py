@@ -271,6 +271,31 @@ def sort_key(listing: Listing) -> tuple[str, int, str]:
     return (listing.subject, int(number) if number else 0, suffix)
 
 
+class Department(BaseModel):
+    code: str  # "PSYCH"
+    name: str  # "Psychology"
+    school: str
+
+
+def parse_departments(xml: bytes) -> list[Department]:
+    """Every department in the ExploreCourses department list, once (some sit under two schools)."""
+    found: dict[str, Department] = {}
+    for school in ET.fromstring(xml).iterfind("./school"):
+        for dept in school.iterfind("./department"):
+            code, name = (dept.get("name") or "").strip(), (dept.get("longname") or "").strip()
+            if code and code not in found:
+                found[code] = Department(
+                    code=code, name=name or code, school=school.get("name") or ""
+                )
+    return sorted(found.values(), key=lambda d: d.code)
+
+
+def load_departments(raw_dir: Path) -> list[Department]:
+    """Departments from `departments.xml` in a download directory (empty if the file is missing)."""
+    path = raw_dir / "departments.xml"
+    return parse_departments(path.read_bytes()) if path.exists() else []
+
+
 def load_listings(raw_dir: Path) -> list[Listing]:
     """All listings from a directory of `<DEPT>.xml.gz` files, in catalog order."""
     listings = [

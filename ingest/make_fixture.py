@@ -212,6 +212,10 @@ def main() -> None:
 
     manifest = {name: sorted(reasons) for name, reasons in sorted(chosen.items())}
     (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    # The full department list (small) so the snapshot can map names like "Psychology" to codes.
+    departments = args.raw / "departments.xml"
+    if departments.exists():
+        (args.out / "departments.xml").write_bytes(departments.read_bytes())
     print(f"{len(chosen)} courses in {len(by_file)} department files → {args.out}")
 
 

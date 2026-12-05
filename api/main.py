@@ -1,12 +1,17 @@
 from collections.abc import Iterator
+from datetime import date
+from functools import cache
 from typing import Annotated
 
+import anthropic
 import psycopg
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 
 from api import queries
 from api.models import (
     CourseDetail,
+    NLSearchRequest,
+    NLSearchResponse,
     ScheduleCheckRequest,
     ScheduleCheckResponse,
     SearchRequest,
@@ -14,8 +19,20 @@ from api.models import (
     SuggestRequest,
     SuggestResponse,
 )
+from api.nl_search import (
+    AIUnavailable,
+    ClaudeQueryParser,
+    QueryParser,
+    Turn,
+    calendar_context,
+    parsed_from_filters,
+    quarter_calendar,
+    to_filters,
+)
+from api.ratelimit import RateLimiter
 from api.schedule import UnknownCourse, UnknownSections, check_schedule, suggest_sections
 from api.search import list_subjects, search_courses
+from api.settings import settings
 from db.settings import db_settings
 
 app = FastAPI(title="RedwoodSearch API")
@@ -75,3 +92,66 @@ def schedule_suggest(request: SuggestRequest, conn: Conn) -> SuggestResponse:
         raise HTTPException(status_code=404, detail=str(e)) from e
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
+
+
+# --- plain-English search ------------------------------------------------------------------------
+
+ai_rate_limit = RateLimiter(max_requests=30, window_seconds=3600)  # per visitor
+
+
+def limit_ai_requests(request: Request) -> None:
+    visitor = request.client.host if request.client else "unknown"
+    if not ai_rate_limit.allow(visitor):
+        raise HTTPException(
+            status_code=429, detail="That's a lot of AI searches! Try again in a little while."
+        )
+
+
+@cache
+def _claude_client() -> anthropic.Anthropic:
+    key = settings.anthropic_api_key
+    # Without a key in .env, the SDK falls back to an `ant auth login` profile.
+    return anthropic.Anthropic(api_key=key.get_secret_value()) if key else anthropic.Anthropic()
+
+
+_parser: QueryParser | None = None
+
+
+def get_query_parser(conn: Conn) -> QueryParser:
+    """Built once per process (it needs the department list from the database)."""
+    global _parser
+    if _parser is None:
+        try:
+            client = _claude_client()
+        except anthropic.AnthropicError as e:
+            raise HTTPException(
+                status_code=503, detail="AI search isn't set up on this server."
+            ) from e
+        departments = conn.execute("SELECT code, name FROM departments").fetchall()
+        _parser = ClaudeQueryParser(client, [(code, name) for code, name in departments])
+    return _parser
+
+
+def get_today() -> date:
+    return date.today()
+
+
+@app.post("/api/search", dependencies=[Depends(limit_ai_requests)])
+def nl_search(
+    request: NLSearchRequest,
+    conn: Conn,
+    parser: Annotated[QueryParser, Depends(get_query_parser)],
+    today: Annotated[date, Depends(get_today)],
+) -> NLSearchResponse:
+    """Plain-English search: Claude turns the question into filters; the search runs them."""
+    context = calendar_context(quarter_calendar(conn), today)
+    history = [Turn(t.question.strip(), parsed_from_filters(t.filters)) for t in request.history]
+    try:
+        parsed = parser.parse(request.query.strip(), context, history)
+    except AIUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    filters = to_filters(parsed, set(list_subjects(conn)))
+    results = search_courses(
+        conn, SearchRequest(filters=filters, page=1, page_size=request.page_size)
+    )
+    return NLSearchResponse(question=request.query.strip(), filters=filters, results=results)

@@ -90,7 +90,12 @@ export type ScheduleCheck = {
 async function getJson<T>(path: string, what: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
   if (!response.ok) {
-    throw new Error(`Failed to load ${what} (HTTP ${response.status})`)
+    // Prefer the server's own explanation (e.g. "AI search is unavailable right now") when it sends one.
+    const detail = await response
+      .json()
+      .then((body) => (typeof body?.detail === 'string' ? body.detail : null))
+      .catch(() => null)
+    throw new Error(detail ?? `Failed to load ${what} (HTTP ${response.status})`)
   }
   return response.json()
 }
@@ -175,6 +180,25 @@ export function suggestSchedule(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
+    signal,
+  })
+}
+
+export type AISearchResult = { question: string; filters: SearchFilters; results: SearchResults }
+
+// Plain-English search: the server has Claude turn the question into filters, then runs the normal
+// search with them. Course data in the result comes from the database, never from the AI.
+// `history` is this chat's earlier searches (oldest first), so follow-ups like "only CS ones" refine
+// the previous search instead of starting over.
+export function aiSearch(
+  query: string,
+  history: { question: string; filters: SearchFilters }[] = [],
+  signal?: AbortSignal,
+): Promise<AISearchResult> {
+  return getJson('/api/search', 'AI search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, history, page_size: 10 }),
     signal,
   })
 }

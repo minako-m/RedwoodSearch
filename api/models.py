@@ -229,3 +229,26 @@ class SuggestOption(BaseModel):
 
 class SuggestResponse(BaseModel):
     options: list[SuggestOption]  # best first; empty if nothing fits
+
+
+# --- plain-English search ------------------------------------------------------------------------
+
+
+class ConversationTurn(BaseModel):
+    """An earlier search in the same chat: what was asked and the filters it produced."""
+
+    question: str = Field(min_length=1, max_length=500)
+    filters: SearchFilters
+
+
+class NLSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=500)  # what the student typed
+    # Earlier searches in this chat, oldest first, so follow-ups ("only CS ones") refine them.
+    history: list[ConversationTurn] = Field(default=[], max_length=5)
+    page_size: int = Field(default=10, ge=1, le=50)
+
+
+class NLSearchResponse(BaseModel):
+    question: str
+    filters: SearchFilters  # what the AI understood; the page shows these and can reuse them
+    results: SearchResponse  # page 1, straight from the database search

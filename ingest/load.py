@@ -17,7 +17,7 @@ from psycopg import sql
 
 from db.migrate import migrate
 from db.settings import db_settings
-from ingest.parse import Listing, load_listings
+from ingest.parse import Department, Listing, load_departments, load_listings
 from ingest.prereqs import Prereq, extract_prereqs
 
 Row = tuple[object, ...]
@@ -75,7 +75,12 @@ def _existing_prereqs(
     }
 
 
-def load(conn: psycopg.Connection, listings: list[Listing], reextract: bool = False) -> LoadStats:
+def load(
+    conn: psycopg.Connection,
+    listings: list[Listing],
+    reextract: bool = False,
+    departments: list[Department] | None = None,
+) -> LoadStats:
     known_subjects = frozenset(listing.subject for listing in listings)
     previous = {} if reextract else _existing_prereqs(conn)
     reused = 0
@@ -138,6 +143,14 @@ def load(conn: psycopg.Connection, listings: list[Listing], reextract: bool = Fa
         _copy(cur, "sections", SECTION_COLUMNS, section_rows)
         _copy(cur, "meetings", MEETING_COLUMNS, meeting_rows)
         _copy(cur, "meeting_instructors", TEACHING_COLUMNS, teaching_rows)
+        if departments is not None:  # None: leave the stored department list alone
+            cur.execute("TRUNCATE departments")
+            _copy(
+                cur,
+                "departments",
+                ("code", "name", "school"),
+                [(d.code, d.name, d.school) for d in departments],
+            )
         # Rows were inserted with explicit ids; move each id counter past them.
         for table in ("course_listings", "sections", "meetings"):
             cur.execute(
@@ -173,13 +186,15 @@ def main() -> None:
     args = parser.parse_args()
 
     listings = load_listings(args.source)
+    departments = load_departments(args.source) or None
     with psycopg.connect(args.database_url) as conn:
         migrate(conn)
-        stats = load(conn, listings, reextract=args.reextract)
+        stats = load(conn, listings, reextract=args.reextract, departments=departments)
     print(
         f"loaded {stats.listings} listings, {stats.sections} sections, {stats.meetings} meetings,"
         f" {stats.instructors} instructors from {args.source}"
         f" ({stats.prereqs_reused} prerequisite results reused)"
+        + (f", {len(departments)} departments" if departments else "")
     )
 
 

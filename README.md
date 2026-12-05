@@ -15,3 +15,19 @@ make web    # http://localhost:5173
 ```
 
 Run `make check` before pushing; CI runs the same lint, typecheck, and tests.
+
+### AI search
+
+The AI assistant uses Claude Haiku 5.5. Put your key in `.env` (`ANTHROPIC_API_KEY=...`; it's
+gitignored) and set a monthly spend limit on it in the Anthropic Console. The regular tests never call
+Claude. `make eval` runs the accuracy test (72 questions, including follow-ups, against the real API, ~1¢, target ≥ 90%); run
+it after changing Claude's instructions or the search filters.
+
+## Future work
+
+- **Taste words in AI search.** Requests like "fun classes about children" mix a topic ("children") with
+  taste words ("fun", "easy", "interesting", "light workload"). The AI search expands topic words into
+  related keywords (`children OR child OR childhood OR kids ...`).
+  Taste words are currently **ignored**: they can't be
+  expressed as catalog filters, and used as keywords they match arbitrary descriptions. Ranking by them
+  should come from **student reviews and ratings**, which are not part of this demo.

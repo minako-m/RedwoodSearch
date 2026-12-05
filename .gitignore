@@ -2,6 +2,9 @@
 Technical_Spec_*.pdf
 ARCHITECTURE_NOTES.md
 
+# Eval run outputs (regenerate with `make eval`)
+evals/results/
+
 # Downloaded catalog data (large; re-fetch with `make fetch`)
 data/
 

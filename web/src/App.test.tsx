@@ -109,6 +109,16 @@ const DEFAULT_SUGGESTIONS = {
   options: [{ sections: ['2026-2027 Autumn:1'], unchecked: false, early_meetings: 0, late_meetings: 0, new_days: 3 }],
 }
 
+// What the server's /api/search returns: the AI's filters (unset ones as null) and page 1 of results.
+const AI_RESULT = {
+  question: 'intro cs, no prereqs',
+  filters: {
+    query: null, subjects: ['CS'], quarters: [], units_min: null, units_max: null, gers: [],
+    no_prerequisites: true, max_course_number: 99, careers: [], days_off: [], start_after: null, end_before: null,
+  },
+  results: { total: 45, page: 1, page_size: 10, courses: [COURSES[0]] },
+}
+
 type SearchRequest = { filters: Record<string, unknown>; page: number; page_size: number }
 
 // A stand-in for the server's search: always the same courses, with a configurable total.
@@ -493,15 +503,75 @@ describe('Navigation', () => {
     expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeVisible()
   })
 
-  it('the assistant says it is not connected yet', async () => {
-    mockApi({})
+  it('the assistant searches and shows what it understood, with real course cards', async () => {
+    const fetch = mockApi({ '/api/search': AI_RESULT })
     window.location.hash = '#assistant'
     render(<App />)
-    fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: 'a cognition class' } })
+    fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: '  intro cs, no prereqs ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
-    expect(screen.getByText('a cognition class')).toBeInTheDocument()
-    expect(screen.getByText(/I'm not connected yet/)).toBeInTheDocument()
+    expect(screen.getByText('intro cs, no prereqs')).toBeInTheDocument()
+    const reply = await screen.findByRole('generic', { name: 'Search results' })
+    const chips = within(within(reply).getByRole('list', { name: 'Filters' })).getAllByRole('listitem')
+    expect(chips.map((c) => c.textContent)).toEqual(['CS', 'No prerequisites', 'Intro (under 100)'])
+    expect(within(reply).getByText(/45 courses match; here are the first 1/)).toBeInTheDocument()
+    expect(within(reply).getByText('Programming Abstractions')).toBeInTheDocument()
+    expect(lastSent<{ query: string }>(fetch, '/api/search')).toEqual({
+      query: 'intro cs, no prereqs',
+      history: [],
+      page_size: 10,
+    })
+  })
+
+  it('a follow-up sends the earlier search along, and Start over forgets it', async () => {
+    const fetch = mockApi({ '/api/search': AI_RESULT })
+    window.location.hash = '#assistant'
+    render(<App />)
+    const ask = async (text: string) => {
+      fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: text } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+      await waitFor(() => expect(screen.queryByText('Searching the catalog…')).not.toBeInTheDocument())
+    }
+    type Sent = { query: string; history: { question: string; filters: unknown }[] }
+
+    await ask('ML classes in winter')
+    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([])
+    await ask('only those in the CS department')
+    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([
+      { question: AI_RESULT.question, filters: AI_RESULT.filters },
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(screen.queryByText('ML classes in winter')).not.toBeInTheDocument()
+    await ask('poetry')
+    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([])
+  })
+
+  it('"See all in Browse" opens Browse with the same filters', async () => {
+    const fetch = mockApi({ '/api/search': AI_RESULT }, 200, 45)
+    window.location.hash = '#assistant'
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Intro psych classes with no prerequisites' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'See all 45 in Browse →' }))
+
+    expect(screen.getByText('Browse courses', { selector: 'h1' })).toBeVisible()
+    await waitFor(() =>
+      expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({
+        subjects: ['CS'],
+        no_prerequisites: true,
+        max_course_number: 99,
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'No prerequisites' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Intro (under 100)' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it("shows the server's explanation when the AI is unavailable", async () => {
+    mockApi({ '/api/search': { detail: 'The AI search is unavailable right now. Try again shortly.' } }, 503)
+    window.location.hash = '#assistant'
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Intro psych classes with no prerequisites' }))
+    expect(await screen.findByText('The AI search is unavailable right now. Try again shortly.')).toBeInTheDocument()
   })
 })
 

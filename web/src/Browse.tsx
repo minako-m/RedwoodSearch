@@ -13,8 +13,8 @@ type State =
   | { status: 'error'; message: string }
   | { status: 'ready'; results: SearchResults }
 
-export function Browse() {
-  const [filters, setFilters] = useState<SearchFilters>({})
+export function Browse({ initialFilters = {} }: { initialFilters?: SearchFilters }) {
+  const [filters, setFilters] = useState<SearchFilters>(initialFilters)
   const [page, setPage] = useState(1)
   const [state, setState] = useState<State>({ status: 'loading', last: null })
   const top = useRef<HTMLDivElement>(null)
