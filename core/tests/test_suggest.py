@@ -2,7 +2,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from core.schedule import BusyTime, Meeting, Section, check
-from core.suggest import suggest
+from core.suggest import new_conflicts, suggest
 
 MON, TUE, WED, THU, FRI = 1, 2, 4, 8, 16
 TERM = "2026-2027 Autumn"
@@ -58,6 +58,14 @@ def test_ignores_the_course_s_own_sections_already_in_the_plan() -> None:
     # Swapping: the current lecture and discussion mustn't block the alternatives.
     options = suggest(COURSE, plan=[LECTURE, DISCUSSIONS[1]], k=10)
     assert len(options) == 4
+
+
+def test_overlaps_the_plan_already_had_dont_block_suggestions() -> None:
+    # Two other classes clash with each other (Tue 10:00-11:00 vs 10:30-11:30), away from CS times.
+    a = section("PSYCH 50", Meeting(TUE, 600, 660), course_id=50)
+    b = section("PSYCH 252", Meeting(TUE, 630, 690), course_id=252)
+    assert not check([a, b]).valid
+    assert len(suggest(COURSE, plan=[a, b], k=10)) == 4  # every CS option still fits
 
 
 def test_nothing_fits() -> None:
@@ -125,4 +133,6 @@ def test_every_suggestion_is_conflict_free_and_complete(
     for option in suggest(course, plan, k=50):
         picked = [by_id[i] for i in option.sections]
         assert {s.component for s in picked} == kinds  # one of each kind
-        assert check(plan + picked).valid  # really fits
+        # Really fits: no conflict touches the picked sections (the plan may clash with itself).
+        result = check(plan + picked)
+        assert not new_conflicts(result.conflicts, set(option.sections))

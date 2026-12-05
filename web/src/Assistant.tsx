@@ -1,31 +1,35 @@
 import { type FormEvent, useRef, useState } from 'react'
-import { type AISearchResult, aiSearch, type SearchFilters } from './api.ts'
+import { type AISearchResult, type ChatReply, type ChatTurn, chat, type SearchFilters } from './api.ts'
 import { CourseList } from './CourseList.tsx'
 import { filterLabels } from './filterLabels.ts'
 import { Logo } from './Logo.tsx'
+import { usePlan } from './plan.ts'
+import { ProposalCard } from './Proposal.tsx'
 
 type Message =
   | { from: 'student'; text: string }
   | { from: 'assistant'; text: string }
   | { from: 'assistant'; pending: true }
-  | { from: 'assistant'; search: AISearchResult }
+  | { from: 'assistant'; reply: ChatReply }
 
 const WELCOME: Message = {
   from: 'assistant',
   text:
     'Hi! Tell me what you’re looking for, like "a 3–4 unit class on cognition that leaves Fridays free," ' +
-    'and I’ll find real classes from the 2026–27 catalog. You can narrow it down after, like "only CS ones."',
+    'and I’ll find real classes from the 2026–27 catalog. I can also change your calendar: try "add CS 106B to my ' +
+    'autumn schedule." You review every change before it’s applied.',
 }
 
-const HISTORY_TURNS = 5
+const HISTORY_TURNS = 10 // earlier messages sent along (the server accepts up to 10)
 
 const EXAMPLES = [
   'Intro psych classes with no prerequisites',
   'A WAYS-SI class on Tuesdays and Thursdays',
-  'Classes about children in Winter',
+  'Add CS 106B to my autumn schedule',
 ]
 
 export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: SearchFilters) => void }) {
+  const plan = usePlan()
   const [messages, setMessages] = useState<Message[]>([WELCOME])
   const [draft, setDraft] = useState('')
   const busy = messages.some((m) => 'pending' in m)
@@ -36,13 +40,23 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
     if (!question || busy) return
     setMessages((current) => [...current, { from: 'student', text: question }, { from: 'assistant', pending: true }])
     setDraft('')
-    // The last few searches in this chat, so a follow-up refines them (the server keeps at most 5).
-    const history = messages
-      .flatMap((m) => ('search' in m ? [{ question: m.search.question, filters: m.search.filters }] : []))
+    // Earlier messages as plain text, so follow-ups ("only CS ones", "add the first one") make sense.
+    const history: ChatTurn[] = messages
+      .slice(1) // not the welcome message
+      .flatMap((m): ChatTurn[] =>
+        m.from === 'student' ? [{ role: 'student', text: m.text }] : 'reply' in m ? [{ role: 'assistant', text: m.reply.reply }] : [],
+      )
       .slice(-HISTORY_TURNS)
     let reply: Message
     try {
-      reply = { from: 'assistant', search: await aiSearch(question, history) }
+      const answer = await chat({
+        message: question,
+        quarter: plan.quarter,
+        plan: plan.planned.map((p) => ({ term: p.term, class_id: p.section.class_id })),
+        busy_times: plan.busy,
+        history,
+      })
+      reply = { from: 'assistant', reply: answer }
     } catch (error) {
       reply = { from: 'assistant', text: (error as Error).message }
     }
@@ -71,7 +85,7 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
               <div className="min-w-0 flex-1">
                 {'pending' in message && (
                   <p className="inline-block animate-pulse rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-700">
-                    Searching the catalog…
+                    Thinking…
                   </p>
                 )}
                 {'text' in message && (
@@ -79,7 +93,17 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
                     {message.text}
                   </p>
                 )}
-                {'search' in message && <SearchReply result={message.search} onOpenInBrowse={onOpenInBrowse} />}
+                {'reply' in message && (
+                  <div className="space-y-3">
+                    {message.reply.reply && (
+                      <p className="inline-block max-w-[90%] rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-900">
+                        {message.reply.reply}
+                      </p>
+                    )}
+                    {message.reply.proposal && <ProposalCard proposal={message.reply.proposal} />}
+                    {message.reply.search && <SearchReply result={message.reply.search} onOpenInBrowse={onOpenInBrowse} />}
+                  </div>
+                )}
               </div>
             </li>
           ),
@@ -154,7 +178,7 @@ function SearchReply({
       <div className="rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-3 text-redwood-900">
         {labels.length > 0 ? (
           <>
-            <p className="text-sm font-semibold">Here’s what I searched for:</p>
+            <p className="text-sm font-semibold">I searched for:</p>
             <ul aria-label="Filters" className="mt-2 flex flex-wrap gap-1.5">
               {labels.map((label) => (
                 <li key={label} className="rounded-full bg-white px-2.5 py-0.5 text-sm font-semibold text-redwood-700">

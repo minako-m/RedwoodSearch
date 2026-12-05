@@ -188,17 +188,50 @@ export type AISearchResult = { question: string; filters: SearchFilters; results
 
 // Plain-English search: the server has Claude turn the question into filters, then runs the normal
 // search with them. Course data in the result comes from the database, never from the AI.
-// `history` is this chat's earlier searches (oldest first), so follow-ups like "only CS ones" refine
-// the previous search instead of starting over.
-export function aiSearch(
-  query: string,
-  history: { question: string; filters: SearchFilters }[] = [],
+export type ProposedSection = {
+  key: string // "<term>:<class_id>"
+  subject: string
+  code: string
+  title: string
+  term: string
+  quarter: string
+  section: Section
+}
+
+// A calendar change the assistant suggested. It only takes effect when the student clicks Apply.
+// `checked` is true when the student asked for it to fit and the server's checker found no new
+// conflicts; otherwise conflicts weren't looked at (the student may still be shopping).
+export type Proposal = {
+  term: string
+  quarter: string
+  add: ProposedSection[]
+  remove: ProposedSection[]
+  units_min: number
+  units_max: number
+  checked: boolean
+  notes: string[]
+}
+
+export type ChatReply = { reply: string; search: AISearchResult | null; proposal: Proposal | null }
+
+export type ChatTurn = { role: 'student' | 'assistant'; text: string }
+
+// The assistant: searches and proposes calendar changes. The plan and busy times are sent as
+// section identities only; the server looks up real times itself.
+export function chat(
+  request: {
+    message: string
+    quarter: string
+    plan: { term: string; class_id: number }[]
+    busy_times: BusyTime[]
+    history: ChatTurn[]
+  },
   signal?: AbortSignal,
-): Promise<AISearchResult> {
-  return getJson('/api/search', 'AI search', {
+): Promise<ChatReply> {
+  return getJson('/api/chat', 'the assistant', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, history, page_size: 10 }),
+    body: JSON.stringify(request),
     signal,
   })
 }

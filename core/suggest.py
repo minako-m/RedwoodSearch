@@ -2,7 +2,8 @@
 
 A course is taken as one section of each kind it offers (one lecture + one discussion, ...). Every
 combination is tried against the student's plan and busy times with the conflict checker, and the
-combinations that fit are ranked.
+combinations that fit are ranked. Only conflicts *involving the picked sections* count: overlaps the
+plan already had (two other classes clashing with each other) don't rule anything out.
 
 Ranking (lower penalty first): meetings before 9 AM or after 6 PM, extra days on campus beyond what
 the plan already uses, and parts whose time isn't published yet (they can't be checked, so they go
@@ -13,7 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import islice, product
 
-from core.schedule import BusyTime, Section, check
+from core.schedule import BusyTime, Conflict, Section, check
 
 MAX_COMBINATIONS = 5000
 EARLY = 9 * 60  # meetings starting before 9 AM
@@ -36,6 +37,13 @@ def _days(sections: list[Section]) -> int:
         for meeting in section.meetings:
             mask |= meeting.days
     return mask
+
+
+def new_conflicts(conflicts: tuple[Conflict, ...], added: set[str]) -> list[Conflict]:
+    """The conflicts that involve one of the `added` section ids (busy times aren't sections)."""
+    return [
+        c for c in conflicts if c.section in added or (not c.other_is_busy and c.other in added)
+    ]
 
 
 def suggest(
@@ -71,7 +79,7 @@ def suggest(
     options = []
     for combo in islice(product(*choices), MAX_COMBINATIONS):
         picked = list(combo)
-        if not check(fixed + picked, busy).valid:
+        if new_conflicts(check(fixed + picked, busy).conflicts, {s.id for s in picked}):
             continue
         meetings = [m for s in picked for m in s.meetings]
         early = sum(bin(m.days).count("1") for m in meetings if m.start < EARLY)

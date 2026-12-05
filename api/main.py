@@ -8,6 +8,7 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 
 from api import queries
+from api.chat import ChatModel, ChatRequest, ChatResponse, ClaudeChatModel, run_chat
 from api.models import (
     CourseDetail,
     NLSearchRequest,
@@ -155,3 +156,30 @@ def nl_search(
         conn, SearchRequest(filters=filters, page=1, page_size=request.page_size)
     )
     return NLSearchResponse(question=request.query.strip(), filters=filters, results=results)
+
+
+# --- the AI assistant chat -----------------------------------------------------------------------
+
+
+def get_chat_model() -> ChatModel:
+    try:
+        return ClaudeChatModel(_claude_client())
+    except anthropic.AnthropicError as e:
+        raise HTTPException(
+            status_code=503, detail="The AI assistant isn't set up on this server."
+        ) from e
+
+
+@app.post("/api/chat", dependencies=[Depends(limit_ai_requests)])
+def chat(
+    request: ChatRequest,
+    conn: Conn,
+    model: Annotated[ChatModel, Depends(get_chat_model)],
+    parser: Annotated[QueryParser, Depends(get_query_parser)],
+    today: Annotated[date, Depends(get_today)],
+) -> ChatResponse:
+    """The assistant: searches, and proposes calendar changes the student can apply."""
+    try:
+        return run_chat(conn, request, model, parser, today)
+    except AIUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e

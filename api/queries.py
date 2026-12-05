@@ -1,6 +1,7 @@
 """Read-only catalog queries. Every value is passed as a parameter, never pasted into SQL text."""
 
 from collections import defaultdict
+from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
@@ -21,29 +22,11 @@ def day_names(mask: int) -> list[str]:
     return [name for bit, name in enumerate(DAY_NAMES) if mask & (1 << bit)]
 
 
-def get_course(conn: psycopg.Connection, subject: str, code: str) -> CourseDetail | None:
-    cur = conn.cursor(row_factory=dict_row)
-    listing = cur.execute(
-        "SELECT * FROM course_listings WHERE subject = %s AND code = %s", (subject, code)
-    ).fetchone()
-    if listing is None:
-        return None
-
-    cross_listings = [
-        row["name"]
-        for row in cur.execute(
-            "SELECT subject || ' ' || code AS name FROM course_listings"
-            " WHERE course_id = %s AND id <> %s ORDER BY subject, code",
-            (listing["course_id"], listing["id"]),
-        )
-    ]
-
-    sections = cur.execute(
-        "SELECT s.*, t.name AS term, t.quarter FROM sections s JOIN terms t ON t.id = s.term_id"
-        " WHERE s.listing_id = %s ORDER BY s.term_id, s.timing <> 'scheduled', s.section_number",
-        (listing["id"],),
-    ).fetchall()
-    section_ids = [s["id"] for s in sections]
+def build_sections(
+    cur: psycopg.Cursor[dict[str, Any]], rows: list[dict[str, Any]]
+) -> dict[int, SectionOut]:
+    """Section rows -> SectionOut (with meetings and instructors), keyed by the row id."""
+    section_ids = [s["id"] for s in rows]
 
     instructors: dict[int, list[InstructorOut]] = defaultdict(list)
     for row in cur.execute(
@@ -72,29 +55,57 @@ def get_course(conn: psycopg.Connection, subject: str, code: str) -> CourseDetai
             )
         )
 
+    return {
+        s["id"]: SectionOut(
+            class_id=s["class_id"],
+            section_number=s["section_number"],
+            component=s["component"],
+            units_min=s["units_min"],
+            units_max=s["units_max"],
+            timing=s["timing"],
+            instruction_mode=s["instruction_mode"],
+            enroll_status=s["enroll_status"],
+            num_enrolled=s["num_enrolled"],
+            max_enrolled=s["max_enrolled"],
+            num_waitlist=s["num_waitlist"],
+            max_waitlist=s["max_waitlist"],
+            notes=s["notes"],
+            meetings=meetings[s["id"]],
+        )
+        for s in rows
+    }
+
+
+def get_course(conn: psycopg.Connection, subject: str, code: str) -> CourseDetail | None:
+    cur = conn.cursor(row_factory=dict_row)
+    listing = cur.execute(
+        "SELECT * FROM course_listings WHERE subject = %s AND code = %s", (subject, code)
+    ).fetchone()
+    if listing is None:
+        return None
+
+    cross_listings = [
+        row["name"]
+        for row in cur.execute(
+            "SELECT subject || ' ' || code AS name FROM course_listings"
+            " WHERE course_id = %s AND id <> %s ORDER BY subject, code",
+            (listing["course_id"], listing["id"]),
+        )
+    ]
+
+    sections = cur.execute(
+        "SELECT s.*, t.name AS term, t.quarter FROM sections s JOIN terms t ON t.id = s.term_id"
+        " WHERE s.listing_id = %s ORDER BY s.term_id, s.timing <> 'scheduled', s.section_number",
+        (listing["id"],),
+    ).fetchall()
+    built = build_sections(cur, sections)
+
     terms: dict[str, TermSections] = {}
     for s in sections:
         term = terms.setdefault(
             s["term"], TermSections(term=s["term"], quarter=s["quarter"], sections=[])
         )
-        term.sections.append(
-            SectionOut(
-                class_id=s["class_id"],
-                section_number=s["section_number"],
-                component=s["component"],
-                units_min=s["units_min"],
-                units_max=s["units_max"],
-                timing=s["timing"],
-                instruction_mode=s["instruction_mode"],
-                enroll_status=s["enroll_status"],
-                num_enrolled=s["num_enrolled"],
-                max_enrolled=s["max_enrolled"],
-                num_waitlist=s["num_waitlist"],
-                max_waitlist=s["max_waitlist"],
-                notes=s["notes"],
-                meetings=meetings[s["id"]],
-            )
-        )
+        term.sections.append(built[s["id"]])
 
     return CourseDetail(
         subject=listing["subject"],

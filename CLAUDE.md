@@ -20,6 +20,10 @@ The calendar deliberately shows **no conflict UI** (overlaps are visible on the 
 checker (`core/schedule.py`, `POST /api/schedule/check`) is for suggestions; the calendar only uses it
 for the unit total. Suggestions (`core/suggest.py`, `POST /api/schedule/suggest`) only ever offer
 options that pass the checker; the AI assistant will reuse them.
+AI chat (`api/chat.py`): Claude acts only through the 4 tools in `TOOLS`; calendar changes are proposals that
+need the student's Apply click. Conflicts are checked **only when the student asks for a fit** (decision
+2026-12-04, replacing the spec's "every change" rule), and then only conflicts the change *introduces*
+count, never overlaps the plan already had (`core.suggest.new_conflicts`). Don't add tools without review.
 AI search (`api/nl_search.py`): Claude fills in `ParsedQuery` only; `to_filters` validates it into `SearchFilters`.
 Tests use a fake parser and must never call the real API. AI search: expand topic words into keywords for `SearchFilters.query`; ignore taste words ("fun",
 "easy") silently, with no UI note. Ranking by them needs student reviews (README → Future work).

@@ -119,6 +119,34 @@ const AI_RESULT = {
   results: { total: 45, page: 1, page_size: 10, courses: [COURSES[0]] },
 }
 
+const CHAT_SEARCH = { reply: 'Here are some intro CS classes.', search: AI_RESULT, proposal: null }
+
+const GYM = { id: 'gym', label: 'Gym', days: ['Mon'], start_minute: 1020, end_minute: 1080 }
+
+const CS107_LECTURE = {
+  ...DETAIL.terms[0].sections[0],
+  class_id: 7,
+  meetings: [{ ...DETAIL.terms[0].sections[0].meetings[0], days: ['Tue', 'Thu'], start_minute: 810, end_minute: 890 }],
+}
+
+// The assistant proposing: remove CS 106B's lecture, add CS 107's (already checked by the server).
+const CHAT_PROPOSAL = {
+  reply: 'I proposed swapping CS 106B for CS 107. Click Apply to make the change.',
+  search: null,
+  proposal: {
+    term: '2026-2027 Autumn',
+    quarter: 'Autumn',
+    remove: [{ key: '2026-2027 Autumn:1', subject: 'CS', code: '106B', title: 'Programming Abstractions', term: '2026-2027 Autumn', quarter: 'Autumn', section: DETAIL.terms[0].sections[0] }],
+    add: [{ key: '2026-2027 Autumn:7', subject: 'CS', code: '107', title: 'Computer Organization and Systems', term: '2026-2027 Autumn', quarter: 'Autumn', section: CS107_LECTURE }],
+    units_min: 3,
+    units_max: 5,
+    checked: false,
+    notes: [],
+  },
+}
+
+type ChatSent = { message: string; quarter: string; plan: unknown[]; busy_times: unknown[]; history: unknown[] }
+
 type SearchRequest = { filters: Record<string, unknown>; page: number; page_size: number }
 
 // A stand-in for the server's search: always the same courses, with a configurable total.
@@ -503,52 +531,107 @@ describe('Navigation', () => {
     expect(screen.getByRole('region', { name: 'Weekly calendar' })).toBeVisible()
   })
 
-  it('the assistant searches and shows what it understood, with real course cards', async () => {
-    const fetch = mockApi({ '/api/search': AI_RESULT })
+  it('the assistant replies, and shows search results as real course cards', async () => {
+    const fetch = mockApi({ '/api/chat': CHAT_SEARCH })
     window.location.hash = '#assistant'
     render(<App />)
     fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: '  intro cs, no prereqs ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
     expect(screen.getByText('intro cs, no prereqs')).toBeInTheDocument()
-    const reply = await screen.findByRole('generic', { name: 'Search results' })
+    expect(await screen.findByText(CHAT_SEARCH.reply)).toBeInTheDocument()
+    const reply = screen.getByRole('generic', { name: 'Search results' })
     const chips = within(within(reply).getByRole('list', { name: 'Filters' })).getAllByRole('listitem')
     expect(chips.map((c) => c.textContent)).toEqual(['CS', 'No prerequisites', 'Intro (under 100)'])
     expect(within(reply).getByText(/45 courses match; here are the first 1/)).toBeInTheDocument()
     expect(within(reply).getByText('Programming Abstractions')).toBeInTheDocument()
-    expect(lastSent<{ query: string }>(fetch, '/api/search')).toEqual({
-      query: 'intro cs, no prereqs',
+    expect(lastSent<ChatSent>(fetch, '/api/chat')).toEqual({
+      message: 'intro cs, no prereqs',
+      quarter: 'Autumn',
+      plan: [],
+      busy_times: [],
       history: [],
-      page_size: 10,
     })
   })
 
-  it('a follow-up sends the earlier search along, and Start over forgets it', async () => {
-    const fetch = mockApi({ '/api/search': AI_RESULT })
-    window.location.hash = '#assistant'
+  it('sends the plan, busy times, and earlier messages; Start over forgets the messages', async () => {
+    localStorage.setItem('redwoodsearch.busy.v1', JSON.stringify([GYM]))
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL, '/api/chat': CHAT_SEARCH })
     render(<App />)
+    // Put CS 106B's lecture on the calendar first.
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+    fireEvent.click(screen.getByRole('tab', { name: /AI assistant/ }))
+
     const ask = async (text: string) => {
       fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: text } })
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-      await waitFor(() => expect(screen.queryByText('Searching the catalog…')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByText('Thinking…')).not.toBeInTheDocument())
     }
-    type Sent = { query: string; history: { question: string; filters: unknown }[] }
-
     await ask('ML classes in winter')
-    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([])
+    expect(lastSent<ChatSent>(fetch, '/api/chat')).toMatchObject({
+      plan: [{ term: '2026-2027 Autumn', class_id: 1 }],
+      busy_times: [GYM],
+      history: [],
+    })
     await ask('only those in the CS department')
-    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([
-      { question: AI_RESULT.question, filters: AI_RESULT.filters },
+    expect(lastSent<ChatSent>(fetch, '/api/chat').history).toEqual([
+      { role: 'student', text: 'ML classes in winter' },
+      { role: 'assistant', text: CHAT_SEARCH.reply },
     ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
     expect(screen.queryByText('ML classes in winter')).not.toBeInTheDocument()
     await ask('poetry')
-    expect(lastSent<Sent>(fetch, '/api/search').history).toEqual([])
+    expect(lastSent<ChatSent>(fetch, '/api/chat').history).toEqual([])
+  })
+
+  it('a proposal changes the calendar only when Apply is clicked', async () => {
+    mockApi({ '/api/courses/CS/106B': DETAIL, '/api/chat': CHAT_PROPOSAL })
+    render(<App />)
+    // Start with CS 106B's lecture planned; the proposal swaps it for CS 107's.
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+    fireEvent.click(screen.getByRole('tab', { name: /AI assistant/ }))
+    fireEvent.change(screen.getByLabelText('Message the AI assistant'), { target: { value: 'swap 106b for 107' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    const card = await screen.findByRole('region', { name: 'Proposed changes for Autumn' })
+    expect(within(card).getByText(/Lecture 01 · Mon Wed Fri 11:30 AM–12:20 PM/)).toBeInTheDocument()
+    expect(within(card).getByText(/Lecture 01 · Tue Thu 1:30 PM–2:50 PM/)).toBeInTheDocument()
+    expect(within(card).getByText(/Autumn total after this change: 3–5 units/)).toBeInTheDocument()
+    expect(within(card).queryByText(/conflict/i)).not.toBeInTheDocument() // not asked to fit, so not mentioned
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    expect(within(calendar).queryByText('CS 107')).not.toBeInTheDocument() // not yet
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Apply' }))
+    expect(within(card).getByText('✓ Applied to your calendar')).toBeInTheDocument()
+    expect(within(calendar).getAllByText('CS 107').length).toBeGreaterThan(0)
+    expect(within(calendar).queryByText('CS 106B')).not.toBeInTheDocument()
+  })
+
+  it('a proposal checked for fit says it adds no conflicts', async () => {
+    mockApi({ '/api/chat': { ...CHAT_PROPOSAL, proposal: { ...CHAT_PROPOSAL.proposal, checked: true } } })
+    window.location.hash = '#assistant'
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add CS 106B to my autumn schedule' }))
+    const card = await screen.findByRole('region', { name: 'Proposed changes for Autumn' })
+    expect(within(card).getByText(/Adds no conflicts with your other classes or busy times/)).toBeInTheDocument()
+  })
+
+  it('Dismiss leaves the calendar alone', async () => {
+    mockApi({ '/api/chat': CHAT_PROPOSAL })
+    window.location.hash = '#assistant'
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add CS 106B to my autumn schedule' }))
+    const card = await screen.findByRole('region', { name: 'Proposed changes for Autumn' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Dismiss' }))
+    expect(within(card).getByText('Dismissed. Nothing changed.')).toBeInTheDocument()
+    expect(screen.getByText(/Nothing planned for Autumn yet/)).toBeInTheDocument()
   })
 
   it('"See all in Browse" opens Browse with the same filters', async () => {
-    const fetch = mockApi({ '/api/search': AI_RESULT }, 200, 45)
+    const fetch = mockApi({ '/api/chat': CHAT_SEARCH }, 200, 45)
     window.location.hash = '#assistant'
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Intro psych classes with no prerequisites' }))
@@ -567,11 +650,11 @@ describe('Navigation', () => {
   })
 
   it("shows the server's explanation when the AI is unavailable", async () => {
-    mockApi({ '/api/search': { detail: 'The AI search is unavailable right now. Try again shortly.' } }, 503)
+    mockApi({ '/api/chat': { detail: 'The AI assistant is unavailable right now. Try again shortly.' } }, 503)
     window.location.hash = '#assistant'
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Intro psych classes with no prerequisites' }))
-    expect(await screen.findByText('The AI search is unavailable right now. Try again shortly.')).toBeInTheDocument()
+    expect(await screen.findByText('The AI assistant is unavailable right now. Try again shortly.')).toBeInTheDocument()
   })
 })
 
