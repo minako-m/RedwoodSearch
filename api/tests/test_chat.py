@@ -181,7 +181,8 @@ def test_without_a_fit_request_clashes_are_allowed_and_not_mentioned(
     response = chat(snapshot_db, claude, "add cs 106b", busy_times=busy)
     assert response.proposal is not None and not response.proposal.checked
     assert response.proposal.notes == []
-    assert "not checked for conflicts" in claude.tool_results(1)[0]["content"]
+    # Nothing in the tool's reply nudges Claude to bring conflicts up.
+    assert "conflict" not in claude.tool_results(1)[0]["content"]
 
 
 def test_overlaps_already_on_the_calendar_dont_block_a_fit_check(
@@ -290,6 +291,12 @@ def test_made_up_courses_are_removed_from_the_reply(snapshot_db: psycopg.Connect
     claude = ScriptedClaude([text("Try CS 106B or CS 999Z, and avoid the WAY-SI ones.")])
     response = chat(snapshot_db, claude, "suggest something")
     assert response.reply == "Try CS 106B or (unknown course), and avoid the WAY-SI ones."
+
+
+def test_codes_the_student_typed_are_kept(snapshot_db: psycopg.Connection) -> None:
+    claude = ScriptedClaude([text("CS 999 isn't in the catalog. Did you mean CS 9999?")])
+    response = chat(snapshot_db, claude, "add cs 999 to my schedule")
+    assert response.reply == "CS 999 isn't in the catalog. Did you mean (unknown course)?"
 
 
 def test_strip_unknown_courses_leaves_non_course_text_alone(

@@ -28,6 +28,7 @@ from api.models import (
     BusyTimeIn,
     NLSearchResponse,
     Quarter,
+    SearchFilters,
     SearchRequest,
     SectionOut,
     SectionRef,
@@ -117,8 +118,11 @@ quarter if the student agrees) and try again. If nothing fits, say so plainly.
 - The student must click Apply to change the calendar. Never say a change was made; say what you \
 proposed.
 
-Style: 1-3 short sentences. Refer to courses by code (e.g. CS 121). Don't repeat times, units, \
-instructors, or enrollment numbers: the app shows them on cards. Ignore taste words like "fun" or \
+Style: 1-3 short sentences. Refer to courses by code (e.g. CS 121). The app shows course cards \
+only for search results and proposals, with times and units on them, so don't repeat those. When \
+the student asks a factual question ("when does CS 106B meet?"), answer it from your tool results. \
+Don't mention conflicts, overlaps, or the conflict check unless the student asked for things to \
+fit. Ignore taste words like "fun" or \
 "easy". If a request isn't about Stanford courses or the student's schedule, say briefly that you \
 can only help with courses and scheduling.
 """
@@ -356,13 +360,44 @@ def tool_search_courses(session: Session, args: dict[str, Any]) -> str:
     filters = to_filters(session.parser.parse(request, context), set(list_subjects(session.conn)))
     results = search_courses(session.conn, SearchRequest(filters=filters, page=1, page_size=10))
     session.search = NLSearchResponse(question=request, filters=filters, results=results)
+    applied = _describe_filters(filters)
     if results.total == 0:
-        return "No courses match."
+        return f"Searched with: {applied}. No courses match."
     top = "\n".join(
         f"- {c.subject} {c.code}: {c.title} ({', '.join(c.terms) or 'no sections'})"
         for c in results.courses
     )
-    return f"{results.total} courses match (the app is showing them to the student). Top:\n{top}"
+    return (
+        f"Searched with: {applied}. {results.total} courses match "
+        f"(the app is showing them to the student). Top:\n{top}"
+    )
+
+
+def _describe_filters(filters: SearchFilters) -> str:
+    """The filters a search ran with, in words, so Claude can tell the student what it applied."""
+    parts = []
+    if filters.query:
+        parts.append(f"keywords {filters.query}")
+    for label, values in (
+        ("departments", filters.subjects),
+        ("quarters", filters.quarters),
+        ("requirements", filters.gers),
+        ("levels", filters.careers),
+        ("days off", filters.days_off),
+    ):
+        if values:
+            parts.append(f"{label} {', '.join(values)}")
+    if filters.units_min is not None or filters.units_max is not None:
+        parts.append(f"units {filters.units_min or 0}-{filters.units_max or 'any'}")
+    if filters.no_prerequisites:
+        parts.append("no hard prerequisites")
+    if filters.max_course_number is not None:
+        parts.append(f"course number under {filters.max_course_number + 1} (intro)")
+    if filters.start_after is not None:
+        parts.append(f"starts after {_clock(filters.start_after)}")
+    if filters.end_before is not None:
+        parts.append(f"ends by {_clock(filters.end_before)}")
+    return "; ".join(parts) or "no filters (the whole catalog)"
 
 
 def _course_in(session: Session, args: dict[str, Any]) -> tuple[str, str, str, str]:
@@ -503,7 +538,7 @@ def tool_propose_changes(session: Session, args: dict[str, Any]) -> str:
     )
     if check_conflicts:
         return "Proposal ready: it adds no conflicts, and the student sees an Apply button."
-    return "Proposal ready (not checked for conflicts); the student sees an Apply button."
+    return "Proposal ready; the student sees an Apply button."
 
 
 class ToolError(Exception):
@@ -520,13 +555,20 @@ TOOL_HANDLERS: dict[str, Callable[[Session, dict[str, Any]], str]] = {
 
 # --- grounding -----------------------------------------------------------------------------------
 
-_MENTION = re.compile(r"\b([A-Z][A-Z&]{1,9}) ?(\d{1,3}[A-Z]{0,4})\b")
+# Up to 4 digits: real numbers have at most 3, so a 4-digit "CS 9999" is caught as made up.
+_MENTION = re.compile(r"\b([A-Z][A-Z&]{1,9}) ?(\d{1,4}[A-Z]{0,4})\b")
 
 
-def strip_unknown_courses(conn: psycopg.Connection, text: str) -> str:
-    """Remove course codes the catalog doesn't have, so made-up courses never reach the student."""
+def strip_unknown_courses(conn: psycopg.Connection, text: str, student_said: str = "") -> str:
+    """Remove course codes the catalog doesn't have, so made-up courses never reach the student.
+
+    Codes the student typed themselves ("add CS 999") are left alone: echoing them back isn't the AI
+    inventing a course, and "CS 999 isn't in the catalog" reads better than "(unknown course)".
+    """
     subjects = set(list_subjects(conn))
-    mentioned = {(s, c) for s, c in _MENTION.findall(text) if s in subjects}
+    typed = {(s.upper(), c.upper()) for s, c in _MENTION.findall(student_said.upper())}
+    found = _MENTION.findall(text)
+    mentioned = {(s, c) for s, c in found if s in subjects and (s, c) not in typed}
     if not mentioned:
         return text
     known = {
@@ -619,5 +661,7 @@ def run_chat(
         )
     log.info("AI chat tools: %s", session.tool_log)
     return ChatResponse(
-        reply=strip_unknown_courses(conn, reply), search=session.search, proposal=session.proposal
+        reply=strip_unknown_courses(conn, reply, request.message),
+        search=session.search,
+        proposal=session.proposal,
     )

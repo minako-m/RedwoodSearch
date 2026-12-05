@@ -58,6 +58,7 @@ make api        # FastAPI on :8000
 make web        # Vite on :5173
 make check      # lint + typecheck + tests (what CI runs)
 make eval       # AI search accuracy test: calls the real Claude API (~1¢); run after changing prompts or filters
+make eval-chat  # chat scenarios + grounding check (real API, a few cents; needs make seed-full)
 ```
 
 Single checks: `uv run pytest`, `uv run ruff check .`, `uv run mypy`, `cd web && pnpm test|lint|typecheck`.

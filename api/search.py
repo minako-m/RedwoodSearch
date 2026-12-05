@@ -17,7 +17,7 @@ _QUARTERS_OFFERED = (
     "ARRAY(SELECT q FROM unnest(ARRAY['Autumn', 'Winter', 'Spring', 'Summer'])"
     " WITH ORDINALITY AS u(q, i)"
     " WHERE q IN (SELECT t.quarter FROM sections s JOIN terms t ON t.id = s.term_id"
-    "             WHERE s.listing_id = l.id)"
+    "             WHERE s.listing_id = b.id)"
     " ORDER BY i)"
 )
 
@@ -56,8 +56,8 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
     where: list[sql.Composable] = []
     params: dict[str, object] = {}
     # With keywords, best matches first (exact course-code matches above everything); otherwise
-    # just catalog order. (A bare `0` here would mean "sort by column 0" to Postgres.)
-    rank: sql.Composable = sql.SQL("")
+    # every row ranks the same and catalog order decides.
+    rank: sql.Composable = sql.SQL("0.0")
 
     if f.query and f.query.strip():
         query = f.query.strip()
@@ -80,7 +80,7 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
         rank = sql.SQL(
             "(CASE WHEN (l.subject || l.code) = %(code_exact)s THEN 20 ELSE 0 END)"
             " + (CASE WHEN {} THEN 10 ELSE 0 END)"
-            " + ts_rank(l.search, websearch_to_tsquery('english', %(query)s)) DESC,"
+            " + ts_rank(l.search, websearch_to_tsquery('english', %(query)s))"
         ).format(matches_code)
     if f.subjects:
         params["subjects"] = [s.upper() for s in f.subjects]
@@ -122,19 +122,37 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
 
     condition = sql.SQL(" AND ").join(where) if where else sql.SQL("TRUE")
     cur = conn.cursor(row_factory=dict_row)
+    # Cross-listed listings (CS 152 = COMM 122) share course_id: count and show each course once.
     count = cur.execute(
-        sql.SQL("SELECT count(*) AS n FROM course_listings l WHERE {}").format(condition), params
+        sql.SQL("SELECT count(DISTINCT l.course_id) AS n FROM course_listings l WHERE {}").format(
+            condition
+        ),
+        params,
     ).fetchone()
 
     params["limit"] = request.page_size
     params["offset"] = (request.page - 1) * request.page_size
     rows = cur.execute(
         sql.SQL(
-            "SELECT l.subject, l.code, l.title, l.units_min, l.units_max, l.gers, l.career,"
-            " {quarters} AS terms"
-            " FROM course_listings l WHERE {condition}"
-            " ORDER BY {rank} l.subject, substring(l.code from '^[0-9]+')::int,"
-            "  substring(l.code from '^[0-9]*(.*)$')"
+            "WITH matched AS ("
+            "  SELECT l.*, {rank} AS rank_value,"
+            "    substring(l.code from '^[0-9]+')::int AS code_number,"
+            "    substring(l.code from '^[0-9]*(.*)$') AS code_suffix"
+            "  FROM course_listings l WHERE {condition}"
+            "), best AS ("
+            # Of a course's matching listings, show the best-ranked (then first in catalog order).
+            "  SELECT *, row_number() OVER ("
+            "    PARTITION BY course_id"
+            "    ORDER BY rank_value DESC, subject, code_number NULLS FIRST, code_suffix"
+            "  ) AS pick FROM matched"
+            ")"
+            " SELECT b.subject, b.code, b.title, b.units_min, b.units_max, b.gers, b.career,"
+            "  {quarters} AS terms,"
+            "  ARRAY(SELECT o.subject || ' ' || o.code FROM course_listings o"
+            "        WHERE o.course_id = b.course_id AND o.id <> b.id"
+            "        ORDER BY o.subject, o.code) AS also_listed_as"
+            " FROM best b WHERE b.pick = 1"
+            " ORDER BY b.rank_value DESC, b.subject, b.code_number NULLS FIRST, b.code_suffix"
             " LIMIT %(limit)s OFFSET %(offset)s"
         ).format(
             quarters=sql.SQL(_QUARTERS_OFFERED),

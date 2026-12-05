@@ -19,6 +19,7 @@ class CourseSummary(BaseModel):
     gers: list[str]
     terms: list[str]  # quarters with at least one section, in academic-year order
     career: str | None
+    also_listed_as: list[str] = []  # other names for the same course, e.g. ["CSRE 372"]
 
 
 class Prereq(BaseModel):

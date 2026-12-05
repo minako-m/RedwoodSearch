@@ -8,6 +8,7 @@ export type CourseSummary = {
   gers: string[]
   terms: string[]
   career: string | null
+  also_listed_as?: string[] // other names for the same course (cross-listings), e.g. ["CSRE 372"]
 }
 
 export type PrereqStatus = 'none' | 'recommended' | 'consent' | 'required'

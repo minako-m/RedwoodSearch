@@ -43,9 +43,6 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
   const badge = PREREQ_BADGES[course.prereq.status]
   return (
     <div className="mt-4 space-y-4 text-sm text-bark-700">
-      {course.cross_listings.length > 0 && (
-        <p className="text-bark-500">Also listed as {course.cross_listings.join(', ')}</p>
-      )}
       {course.description && <p className="leading-relaxed text-bark-800">{course.description}</p>}
 
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">

@@ -33,6 +33,9 @@ export function CourseList({ courses }: { courses: CourseSummary[] }) {
                 </span>
                 <span className="font-bold text-bark-900">{course.title}</span>
               </div>
+              {course.also_listed_as && course.also_listed_as.length > 0 && (
+                <p className="mt-1 text-xs text-bark-500">Also listed as {course.also_listed_as.join(', ')}</p>
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-bark-500">
                 <span>{formatUnits(course.units_min, course.units_max)}</span>
                 {course.terms.length > 0 && <span>{course.terms.join(', ')}</span>}

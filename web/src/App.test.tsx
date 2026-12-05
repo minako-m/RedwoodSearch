@@ -14,6 +14,7 @@ const COURSES: CourseSummary[] = [
     gers: ['WAY-FR'],
     terms: ['Autumn', 'Spring'],
     career: 'UG',
+    also_listed_as: ['ENGR 70B'],
   },
 ]
 
@@ -197,6 +198,7 @@ describe('App', () => {
     expect(screen.getByText('CS 106B')).toBeInTheDocument()
     expect(screen.getByText('3–5 units')).toBeInTheDocument()
     expect(screen.getByText('Autumn, Spring')).toBeInTheDocument()
+    expect(screen.getByText('Also listed as ENGR 70B')).toBeInTheDocument() // cross-listing, shown once
   })
 
   it('shows an error when the API fails', async () => {
