@@ -428,6 +428,21 @@ describe('Calendar', () => {
     expect(within(calendar).queryByText('Gym')).not.toBeInTheDocument()
   })
 
+  it('opens a class clicked on the calendar in Browse', async () => {
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B Lecture 01 to calendar' }))
+    fireEvent.click(screen.getByRole('tab', { name: /AI assistant/ }))
+
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    fireEvent.click(within(calendar).getAllByRole('button', { name: 'Open CS 106B in Browse' })[0])
+
+    expect(screen.getByRole('heading', { name: 'Browse courses' })).toBeVisible()
+    await waitFor(() => expect(lastSent<SearchRequest>(fetch, '/api/courses/search').filters).toEqual({ query: 'CS 106B' }))
+    expect(await screen.findByRole('button', { name: /Programming Abstractions/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('switches quarters', async () => {
     mockApi({})
     render(<App />)

@@ -6,8 +6,8 @@ import { Reveal } from './Reveal.tsx'
 
 const key = (course: CourseSummary) => `${course.subject} ${course.code}`
 
-export function CourseList({ courses }: { courses: CourseSummary[] }) {
-  const [open, setOpen] = useState<string | null>(null)
+export function CourseList({ courses, initialOpen }: { courses: CourseSummary[]; initialOpen?: string }) {
+  const [open, setOpen] = useState<string | null>(initialOpen ?? null)
 
   return (
     <ul className="space-y-3">

@@ -11,7 +11,8 @@ const HOUR_HEIGHT = 44 // pixels per hour
 const sectionName = (p: PlannedSection) =>
   `${p.subject} ${p.code} ${componentName(p.section.component)} ${p.section.section_number}`
 
-export function Calendar() {
+// Clicking a class (its block or its name in the list) opens it in Browse.
+export function Calendar({ onOpenCourse }: { onOpenCourse: (subject: string, code: string) => void }) {
   const { planned, busy, quarter, setQuarter, remove, addBusy, removeBusy } = usePlan()
   const [addingBusy, setAddingBusy] = useState(false)
   const inQuarter = planned.filter((p) => p.quarter === quarter)
@@ -81,25 +82,46 @@ export function Calendar() {
             ))}
             {blocks
               .filter((b) => b.day === day)
-              .map((b) => (
-                <div
-                  key={`${b.id}-${b.day}-${b.start}`}
-                  title={`${b.tooltip}\n${formatTime(b.start)}–${formatTime(b.end)}`}
-                  className={`animate-pop absolute overflow-hidden rounded-lg px-1 py-0.5 text-[10px] leading-tight shadow-sm ${b.colorClass} ${
-                    b.kind === 'busy' ? 'border border-dashed' : ''
-                  }`}
-                  style={{
+              .map((b) => {
+                const item = b.kind === 'section' ? inQuarter.find((p) => p.key === b.id) : undefined
+                const props = {
+                  title: `${b.tooltip}\n${formatTime(b.start)}–${formatTime(b.end)}`,
+                  className: `animate-pop absolute overflow-hidden rounded-lg px-1 py-0.5 text-left text-[10px] leading-tight shadow-sm ${b.colorClass} ${
+                    item
+                      ? 'cursor-pointer transition hover:z-10 hover:brightness-95 hover:shadow-md focus-visible:outline-2 focus-visible:outline-redwood-400'
+                      : 'border border-dashed'
+                  }`,
+                  style: {
                     top: ((b.start - firstHour * 60) / 60) * HOUR_HEIGHT,
                     height: Math.max(((b.end - b.start) / 60) * HOUR_HEIGHT - 2, 16),
                     left: `calc(${(b.column / b.columns) * 100}% + 1px)`,
                     width: `calc(${100 / b.columns}% - 2px)`,
-                  }}
-                >
-                  <div className="font-label font-bold break-words">{b.title}</div>
-                  {/* Side-by-side blocks are too narrow for "Lecture"; the code alone fits. */}
-                  {b.columns === 1 && b.subtitle && <div className="opacity-80">{b.subtitle}</div>}
-                </div>
-              ))}
+                  },
+                }
+                const content = (
+                  <>
+                    <div className="font-label font-bold break-words">{b.title}</div>
+                    {/* Side-by-side blocks are too narrow for "Lecture"; the code alone fits. */}
+                    {b.columns === 1 && b.subtitle && <div className="opacity-80">{b.subtitle}</div>}
+                  </>
+                )
+                const key = `${b.id}-${b.day}-${b.start}`
+                return item ? (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={`Open ${item.subject} ${item.code} in Browse`}
+                    onClick={() => onOpenCourse(item.subject, item.code)}
+                    {...props}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div key={key} {...props}>
+                    {content}
+                  </div>
+                )
+              })}
           </div>
         ))}
       </div>
@@ -132,9 +154,14 @@ export function Calendar() {
           {inQuarter.map((p) => (
             <li key={p.key} className="animate-enter flex items-center justify-between gap-2">
               <span className="min-w-0 truncate">
-                <span className="font-label font-bold text-redwood-800">
+                <button
+                  type="button"
+                  aria-label={`Open ${p.subject} ${p.code} in Browse`}
+                  onClick={() => onOpenCourse(p.subject, p.code)}
+                  className="cursor-pointer font-label font-bold text-redwood-800 hover:underline"
+                >
                   {p.subject} {p.code}
-                </span>{' '}
+                </button>{' '}
                 <span className="text-bark-600">
                   {componentName(p.section.component)} {p.section.section_number}
                 </span>

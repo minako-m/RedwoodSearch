@@ -31,13 +31,23 @@ function Site() {
   const { user } = useAuth()
   const [tab, setTab] = useState<Tab>(tabFromHash)
   // "See all in Browse" from the AI assistant: restart Browse with the AI's filters filled in.
-  const [browse, setBrowse] = useState<{ filters: SearchFilters; version: number }>({ filters: {}, version: 0 })
+  // `open` is a course ("CS 106B") whose details start opened.
+  const [browse, setBrowse] = useState<{ filters: SearchFilters; open?: string; version: number }>({
+    filters: {},
+    version: 0,
+  })
 
-  function openInBrowse(filters: SearchFilters) {
-    setBrowse((current) => ({ filters: cleaned(filters), version: current.version + 1 }))
+  function openInBrowse(filters: SearchFilters, open?: string) {
+    setBrowse((current) => ({ filters: cleaned(filters), open, version: current.version + 1 }))
     window.location.hash = '#browse'
     setTab('browse')
     window.scrollTo?.({ top: 0 })
+  }
+
+  // A class clicked on the calendar: search Browse for its code (exact matches come first) and open it.
+  function openCourse(subject: string, code: string) {
+    const name = `${subject} ${code}`
+    openInBrowse({ query: name }, name)
   }
 
   useEffect(() => {
@@ -67,7 +77,7 @@ function Site() {
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
           <main className="min-w-0">
             <div hidden={tab !== 'browse'} className="animate-enter">
-              <Browse key={browse.version} initialFilters={browse.filters} />
+              <Browse key={browse.version} initialFilters={browse.filters} initialOpen={browse.open} />
             </div>
             <div hidden={tab !== 'assistant'} className="animate-enter">
               <Assistant onOpenInBrowse={openInBrowse} />
@@ -75,7 +85,7 @@ function Site() {
           </main>
           <aside className="animate-enter [animation-delay:120ms] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
             <SyncNotice />
-            <Calendar />
+            <Calendar onOpenCourse={openCourse} />
           </aside>
         </div>
       </div>

@@ -13,7 +13,7 @@ type State =
   | { status: 'error'; message: string }
   | { status: 'ready'; results: SearchResults }
 
-export function Browse({ initialFilters = {} }: { initialFilters?: SearchFilters }) {
+export function Browse({ initialFilters = {}, initialOpen }: { initialFilters?: SearchFilters; initialOpen?: string }) {
   const [filters, setFilters] = useState<SearchFilters>(initialFilters)
   const [page, setPage] = useState(1)
   const [state, setState] = useState<State>({ status: 'loading', last: null })
@@ -77,7 +77,7 @@ export function Browse({ initialFilters = {} }: { initialFilters?: SearchFilters
       {results && (
         <div className={`transition-opacity duration-300 ${state.status === 'loading' ? 'opacity-60' : ''}`}>
           {results.courses.length > 0 ? (
-            <CourseList courses={results.courses} />
+            <CourseList courses={results.courses} initialOpen={initialOpen} />
           ) : (
             <div className="animate-enter flex flex-col items-center gap-3 rounded-3xl bg-white px-4 py-10 text-center text-bark-500">
               <Logo variant="green" decorative className="size-16 opacity-80" />
