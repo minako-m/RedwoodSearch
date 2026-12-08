@@ -157,7 +157,7 @@ function fakeSearch({ page, page_size }: SearchRequest, total = COURSES.length):
 
 const STUDENT = { email: 'student@stanford.edu', name: 'Sam Student', picture_url: null }
 const SESSION = { token: 'session-key', user: STUDENT }
-const EMPTY_PLAN = { quarter: 'Autumn', sections: [], busy_times: [] }
+const EMPTY_PLAN = { quarter: 'Autumn', sections: [], busy_times: [], cart: [] }
 const SIGNED_IN_ROUTES: Record<string, unknown> = {
   '/api/me': STUDENT,
   '/api/plan': EMPTY_PLAN,
@@ -191,7 +191,9 @@ function lastSent<T>(fetch: ReturnType<typeof mockApi>, path: string): T {
 }
 
 // Calendars saved to the account (PUT /api/plan), oldest first.
-function savedPlans(fetch: ReturnType<typeof mockApi>): { quarter: string; sections: unknown[]; busy_times: unknown[] }[] {
+function savedPlans(
+  fetch: ReturnType<typeof mockApi>,
+): { quarter: string; sections: unknown[]; busy_times: unknown[]; cart: unknown[] }[] {
   return fetch.mock.calls.filter(([p, init]) => p === '/api/plan' && init?.method === 'PUT').map(([, init]) => JSON.parse(String(init?.body)))
 }
 
@@ -807,7 +809,7 @@ describe('Saved calendar', () => {
 
   it("loads the account's calendar and merges in what this browser had saved", async () => {
     localStorage.setItem('redwoodsearch.plan.v1', JSON.stringify([CS106B]))
-    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [GYM] } })
+    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [GYM], cart: [] } })
     render(<App />)
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
     expect(await within(calendar).findAllByText('CS 107')).not.toHaveLength(0)
@@ -822,17 +824,180 @@ describe('Saved calendar', () => {
         { term: '2026-2027 Autumn', class_id: 1 },
       ],
       busy_times: [GYM],
+      cart: [],
     })
     expect(localStorage.getItem('redwoodsearch.plan.v1')).toBeNull() // now only in the account
   })
 
   it("doesn't save when nothing changed", async () => {
-    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [] } })
+    const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [], cart: [] } })
     render(<App />)
     const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
     expect(await within(calendar).findAllByText('CS 107')).not.toHaveLength(0)
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(savedPlans(fetch)).toEqual([])
+  })
+})
+
+describe('Shopping cart', () => {
+  // The signed-in student's saved plan with CS 106B already in the cart.
+  const IN_CART = { '/api/plan': { ...EMPTY_PLAN, cart: [COURSES[0]] }, '/api/courses/CS/106B': DETAIL }
+
+  // A matchMedia that says the screen is wide enough for the cart beside the calendar.
+  function wideScreen() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+
+  it('adds a course from its details and removes it again', async () => {
+    const fetch = mockApi({ '/api/courses/CS/106B': DETAIL })
+    render(<App />)
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+    expect(within(cart).getByText(/Shopping around\?/)).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: /Programming Abstractions/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add CS 106B to cart' }))
+    expect(within(cart).getByText('CS 106B')).toBeInTheDocument()
+    expect(within(cart).getByText('Programming Abstractions')).toBeInTheDocument()
+    await waitFor(() => expect(savedPlans(fetch).at(-1)?.cart).toEqual([{ subject: 'CS', code: '106B' }]), {
+      timeout: 2000,
+    }) // saved to the account, as names only
+
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Remove CS 106B from cart' }))
+    expect(within(cart).queryByText('CS 106B')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add CS 106B to cart' })).toBeInTheDocument()
+  })
+
+  it('puts a course with one choice on the calendar with +, and takes it off again', async () => {
+    mockApi(IN_CART)
+    render(<App />)
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+
+    fireEvent.click(await within(cart).findByRole('button', { name: 'Add CS 106B to calendar' }))
+    // The only lecture goes straight on (Mon, Wed, Fri, plus the list entry); the course stays in the cart.
+    await waitFor(() => expect(within(calendar).getAllByText('CS 106B')).toHaveLength(4))
+    expect(within(cart).getByText('CS 106B')).toBeInTheDocument()
+
+    fireEvent.click(within(cart).getByRole('button', { name: 'Take CS 106B off the calendar' }))
+    expect(within(calendar).queryByText('CS 106B')).not.toBeInTheDocument()
+    expect(within(cart).getByRole('button', { name: 'Add CS 106B to calendar' })).toBeInTheDocument()
+  })
+
+  it('puts a course dropped on the calendar on it', async () => {
+    mockApi(IN_CART)
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    const handle = await screen.findByTitle('Drag onto your week')
+
+    const dataTransfer = {
+      types: ['application/x-redwoodsearch-course'],
+      getData: () => 'CS 106B',
+      setData: vi.fn(),
+      setDragImage: vi.fn(),
+    }
+    fireEvent.dragStart(handle, { dataTransfer })
+    expect(dataTransfer.setData).toHaveBeenCalledWith('application/x-redwoodsearch-course', 'CS 106B')
+    fireEvent.dragOver(calendar, { dataTransfer })
+    expect(within(calendar).getByText('Drop to try it on your week')).toBeInTheDocument()
+    fireEvent.drop(calendar, { dataTransfer })
+
+    expect(within(calendar).queryByText('Drop to try it on your week')).not.toBeInTheDocument()
+    await waitFor(() => expect(within(calendar).getAllByText('CS 106B')).toHaveLength(4))
+  })
+
+  it('removes a course swiped left, with Undo', async () => {
+    const fetch = mockApi(IN_CART)
+    render(<App />)
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+    const card = await within(cart).findByText('Programming Abstractions')
+
+    // A short swipe springs back.
+    fireEvent.pointerDown(card, { button: 0, clientX: 300, clientY: 100 })
+    fireEvent.pointerMove(card, { clientX: 260, clientY: 102 })
+    fireEvent.pointerUp(card)
+    expect(within(cart).getByText('Programming Abstractions')).toBeInTheDocument()
+    expect(within(cart).getByRole('button', { name: /Programming Abstractions/ })).toHaveAttribute('aria-expanded', 'false') // not a click
+
+    fireEvent.pointerDown(card, { button: 0, clientX: 300, clientY: 100 })
+    fireEvent.pointerMove(card, { clientX: 250, clientY: 100 })
+    fireEvent.pointerMove(card, { clientX: 150, clientY: 104 })
+    fireEvent.pointerUp(card)
+    await waitFor(() => expect(within(cart).queryByText('Programming Abstractions')).not.toBeInTheDocument())
+    expect(within(cart).getByRole('status')).toHaveTextContent('Removed CS 106B from your cart.')
+    await waitFor(() => expect(savedPlans(fetch).at(-1)?.cart).toEqual([]), { timeout: 2000 })
+
+    fireEvent.click(within(cart).getByRole('button', { name: 'Undo' }))
+    expect(within(cart).getByText('Programming Abstractions')).toBeInTheDocument()
+    expect(within(cart).queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('removes a course with the keyboard', async () => {
+    mockApi(IN_CART)
+    render(<App />)
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+    fireEvent.click(await within(cart).findByRole('button', { name: 'Remove CS 106B from cart' }))
+    await waitFor(() => expect(within(cart).queryByText('Programming Abstractions')).not.toBeInTheDocument())
+  })
+
+  it('opens the section picker when there is a choice to make', async () => {
+    const lecture = DETAIL.terms[0].sections[0]
+    const twoLectures = {
+      ...DETAIL,
+      terms: [{ ...DETAIL.terms[0], sections: [lecture, { ...lecture, class_id: 3, section_number: '02' }] }],
+    }
+    mockApi({ ...IN_CART, '/api/courses/CS/106B': twoLectures })
+    render(<App />)
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+
+    fireEvent.click(await within(cart).findByRole('button', { name: 'Add CS 106B to calendar' }))
+    expect(await within(cart).findByText('Pick a section of each kind for Autumn:')).toBeInTheDocument()
+    expect(screen.queryByText('1 section')).not.toBeInTheDocument() // nothing added yet
+
+    fireEvent.click(within(cart).getByRole('button', { name: 'Add CS 106B Lecture 02 to calendar' }))
+    expect(screen.getByText('1 section')).toBeInTheDocument()
+    expect(within(cart).getByRole('button', { name: 'Take CS 106B off the calendar' })).toBeInTheDocument()
+  })
+
+  it('offers the quarters a course is offered in when it is not offered in the one on screen', async () => {
+    mockApi(IN_CART)
+    render(<App />)
+    fireEvent.click(screen.getByRole('tab', { name: /Winter/ }))
+    const cart = screen.getByRole('region', { name: 'Shopping cart' })
+
+    fireEvent.click(await within(cart).findByRole('button', { name: 'Add CS 106B to calendar' }))
+    expect(await within(cart).findByText('Not offered in Winter. Try it in:')).toBeInTheDocument()
+    fireEvent.click(within(cart).getByRole('button', { name: 'Autumn' }))
+
+    expect(screen.getByRole('tab', { name: /Autumn/ })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(screen.getByText('1 section')).toBeInTheDocument())
+  })
+
+  it('opens beside the calendar on a wide screen', async () => {
+    wideScreen()
+    mockApi(IN_CART)
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+    const inSameColumn = () =>
+      calendar.parentElement?.contains(screen.getByRole('region', { name: 'Shopping cart' })) ?? false
+    expect(inSameColumn()).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /Open side-by-side/ }))
+    expect(inSameColumn()).toBe(false)
+    expect(localStorage.getItem('redwoodsearch.cartSideBySide')).toBe('on')
+
+    fireEvent.click(screen.getByRole('button', { name: /Back under calendar/ }))
+    expect(inSameColumn()).toBe(true)
+  })
+
+  it('offers side-by-side only on a wide screen', () => {
+    mockApi(IN_CART)
+    render(<App />)
+    expect(screen.queryByRole('button', { name: /Open side-by-side/ })).not.toBeInTheDocument()
   })
 })
 

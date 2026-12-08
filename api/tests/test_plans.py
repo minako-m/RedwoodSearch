@@ -29,6 +29,7 @@ def test_a_new_student_has_an_empty_plan(client: TestClient, classmate: dict[str
         "quarter": "Autumn",
         "sections": [],
         "busy_times": [],
+        "cart": [],
     }
 
 
@@ -87,3 +88,41 @@ def test_plan_input_is_validated(client: TestClient) -> None:
         {"quarter": "Winter", "sections": [], "busy_times": [bad_busy]},
     ):
         assert client.put("/api/plan", json=body).status_code == 422
+
+
+def test_cart_round_trips_with_course_details(client: TestClient, snapshot_db: Any) -> None:
+    cart = [{"subject": "CS", "code": "107"}, {"subject": "CS", "code": "106B"}]
+    plan = {"quarter": "Winter", "sections": [], "busy_times": [], "cart": cart + cart[:1]}
+    saved = client.put("/api/plan", json=plan)
+    assert saved.status_code == 200, saved.text
+    loaded = client.get("/api/plan").json()
+    assert loaded == saved.json()
+    assert [(c["subject"], c["code"]) for c in loaded["cart"]] == [("CS", "107"), ("CS", "106B")]
+    assert all(c["title"] and c["terms"] for c in loaded["cart"])  # details from the catalog
+
+
+def test_unknown_cart_courses_are_rejected(client: TestClient) -> None:
+    good = {
+        "quarter": "Winter",
+        "sections": [],
+        "busy_times": [],
+        "cart": [{"subject": "CS", "code": "107"}],
+    }
+    client.put("/api/plan", json=good)
+    bad = {**good, "cart": [{"subject": "CS", "code": "9999"}]}
+    assert client.put("/api/plan", json=bad).status_code == 404
+    assert len(client.get("/api/plan").json()["cart"]) == 1  # unchanged
+
+
+def test_cart_courses_gone_from_the_catalog_are_dropped_on_load(
+    client: TestClient, snapshot_db: Any
+) -> None:
+    cart = [{"subject": "CS", "code": "107"}]
+    client.put(
+        "/api/plan", json={"quarter": "Winter", "sections": [], "busy_times": [], "cart": cart}
+    )
+    snapshot_db.execute(
+        'UPDATE saved_plans SET cart = cart || \'[{"subject": "CS", "code": "9999"}]\'::jsonb'
+    )
+    snapshot_db.commit()
+    assert [c["code"] for c in client.get("/api/plan").json()["cart"]] == ["107"]

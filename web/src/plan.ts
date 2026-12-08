@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { BusyTime, Section } from './api.ts'
+import type { BusyTime, CourseSummary, Section } from './api.ts'
 
 export const QUARTERS = ['Autumn', 'Winter', 'Spring', 'Summer'] as const
 export type Quarter = (typeof QUARTERS)[number]
@@ -26,6 +26,10 @@ export type Plan = {
   has: (key: string) => boolean
   addBusy: (busy: BusyTime) => void
   removeBusy: (id: string) => void
+  cart: CourseSummary[] // the shopping cart: courses the student is considering
+  addToCart: (course: CourseSummary) => void
+  removeFromCart: (subject: string, code: string) => void
+  inCart: (subject: string, code: string) => boolean
   flush: () => Promise<void> // save any pending change now
   syncError: string | null // the saved calendar couldn't be loaded or saved
 }
@@ -42,3 +46,6 @@ export function usePlan(): Plan {
   if (plan === null) throw new Error('usePlan must be used inside <PlanProvider>')
   return plan
 }
+
+// What a cart card carries while it's dragged onto the calendar: the course name, e.g. "CS 106B".
+export const CART_DRAG_TYPE = 'application/x-redwoodsearch-course'

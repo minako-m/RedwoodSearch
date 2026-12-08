@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SearchFilters } from './api.ts'
 import { Assistant } from './Assistant.tsx'
 import { useAuth } from './auth.ts'
 import { AuthProvider } from './AuthProvider.tsx'
 import { Browse } from './Browse.tsx'
 import { Calendar } from './Calendar.tsx'
+import { Cart, type CartHandle } from './Cart.tsx'
 import { Landing } from './Landing.tsx'
 import { NavBar, type Tab } from './NavBar.tsx'
 import { usePlan } from './plan.ts'
@@ -18,6 +19,32 @@ function tabFromHash(): Tab {
   if (window.location.hash === '#assistant') return 'assistant'
   return 'home'
 }
+
+// The cart beside the calendar needs a third column, so it's offered only on wide screens.
+const WIDE = '(min-width: 80rem)'
+const SIDE_BY_SIDE_KEY = 'redwoodsearch.cartSideBySide' // this browser's choice, nothing else
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const list = window.matchMedia?.(query)
+    if (!list) return
+    const onChange = () => setMatches(list.matches)
+    list.addEventListener('change', onChange)
+    return () => list.removeEventListener('change', onChange)
+  }, [query])
+  return matches
+}
+
+function savedSideBySide(): boolean {
+  try {
+    return localStorage.getItem(SIDE_BY_SIDE_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
+const STICKY = 'lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto'
 
 function App() {
   return (
@@ -50,6 +77,21 @@ function Site() {
     openInBrowse({ query: name }, name)
   }
 
+  const wide = useMediaQuery(WIDE)
+  const [sideBySide, setSideBySide] = useState(savedSideBySide)
+  const cartBeside = wide && sideBySide
+  const cartRef = useRef<CartHandle>(null) // a cart course dropped on the calendar goes to the cart
+
+  function toggleSideBySide() {
+    const next = !sideBySide
+    setSideBySide(next)
+    try {
+      localStorage.setItem(SIDE_BY_SIDE_KEY, next ? 'on' : 'off')
+    } catch {
+      // Storage unavailable: the choice just isn't remembered.
+    }
+  }
+
   useEffect(() => {
     const onHashChange = () => setTab(tabFromHash())
     window.addEventListener('hashchange', onHashChange)
@@ -67,6 +109,10 @@ function Site() {
   // Signed out, the landing page (with Google sign-in) is the whole site.
   if (!user) return <Landing onStart={setTab} onSignedIn={enter} />
 
+  const cart = (
+    <Cart ref={cartRef} sideBySide={cartBeside} onToggleSideBySide={wide ? toggleSideBySide : undefined} />
+  )
+
   return (
     // Keyed by account, so a different student never sees the previous one's calendar.
     <PlanProvider key={user.email}>
@@ -74,7 +120,11 @@ function Site() {
       {/* The app stays mounted while hidden, so going home and back keeps your search, page, and chat. */}
       <div hidden={tab === 'home'}>
         <NavBar tab={tab} onChange={setTab} />
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_26rem]">
+        <div
+          className={`mx-auto grid gap-6 px-4 py-6 ${
+            cartBeside ? 'max-w-[100rem] grid-cols-[minmax(0,1fr)_26rem_22rem]' : 'max-w-7xl lg:grid-cols-[minmax(0,1fr)_26rem]'
+          }`}
+        >
           <main className="min-w-0">
             <div hidden={tab !== 'browse'} className="animate-enter">
               <Browse key={browse.version} initialFilters={browse.filters} initialOpen={browse.open} />
@@ -83,10 +133,15 @@ function Site() {
               <Assistant onOpenInBrowse={openInBrowse} />
             </div>
           </main>
-          <aside className="animate-enter [animation-delay:120ms] lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
+          <aside className={`animate-enter [animation-delay:120ms] ${STICKY}`}>
             <SyncNotice />
-            <Calendar onOpenCourse={openCourse} />
+            <Calendar
+              onOpenCourse={openCourse}
+              onDropCourse={(course) => cartRef.current?.tryOn(course)}
+            />
+            {!cartBeside && <div className="mt-4">{cart}</div>}
           </aside>
+          {cartBeside && <aside className={`animate-enter ${STICKY}`}>{cart}</aside>}
         </div>
       </div>
     </PlanProvider>

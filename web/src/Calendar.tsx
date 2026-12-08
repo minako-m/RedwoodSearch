@@ -3,7 +3,7 @@ import { BusyTimeForm } from './BusyTimeForm.tsx'
 import { hourRange, toBlocks, visibleDays } from './calendarLayout.ts'
 import { Logo } from './Logo.tsx'
 import { componentName, formatTime, formatUnits } from './format.ts'
-import { type PlannedSection, QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
+import { CART_DRAG_TYPE, type PlannedSection, QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
 import { useUnitTotal } from './useUnitTotal.ts'
 
 const HOUR_HEIGHT = 44 // pixels per hour
@@ -11,10 +11,18 @@ const HOUR_HEIGHT = 44 // pixels per hour
 const sectionName = (p: PlannedSection) =>
   `${p.subject} ${p.code} ${componentName(p.section.component)} ${p.section.section_number}`
 
-// Clicking a class (its block or its name in the list) opens it in Browse.
-export function Calendar({ onOpenCourse }: { onOpenCourse: (subject: string, code: string) => void }) {
+// Clicking a class (its block or its name in the list) opens it in Browse. A shopping-cart course
+// dropped on the calendar goes to `onDropCourse`.
+export function Calendar({
+  onOpenCourse,
+  onDropCourse,
+}: {
+  onOpenCourse: (subject: string, code: string) => void
+  onDropCourse: (course: string) => void
+}) {
   const { planned, busy, quarter, setQuarter, remove, addBusy, removeBusy } = usePlan()
   const [addingBusy, setAddingBusy] = useState(false)
+  const [dropping, setDropping] = useState(false) // a cart course is being dragged over
   const inQuarter = planned.filter((p) => p.quarter === quarter)
   const units = useUnitTotal(inQuarter)
 
@@ -26,7 +34,28 @@ export function Calendar({ onOpenCourse }: { onOpenCourse: (subject: string, cod
 
 
   return (
-    <section aria-label="Weekly calendar" className="rounded-3xl border border-bark-100 bg-white p-4 shadow-sm">
+    <section
+      aria-label="Weekly calendar"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(CART_DRAG_TYPE)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false)
+      }}
+      onDrop={(e) => {
+        const course = e.dataTransfer.getData(CART_DRAG_TYPE)
+        setDropping(false)
+        if (!course) return
+        e.preventDefault()
+        onDropCourse(course)
+      }}
+      className={`rounded-3xl border bg-white p-4 shadow-sm transition duration-300 ${
+        dropping ? 'border-redwood-400 shadow-md ring-4 ring-redwood-200' : 'border-bark-100'
+      }`}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="font-display text-2xl font-black text-redwood-800">My week</h2>
         <span className="text-sm text-bark-500">
@@ -68,6 +97,11 @@ export function Calendar({ onOpenCourse }: { onOpenCourse: (subject: string, cod
         ))}
       </div>
       <div className="relative flex" style={{ height: hours.length * HOUR_HEIGHT }}>
+        {dropping && (
+          <div className="animate-pop pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-xl border-2 border-dashed border-redwood-400 bg-redwood-50/70 font-label text-sm font-bold text-redwood-700">
+            Drop to try it on your week
+          </div>
+        )}
         <div className="w-9 shrink-0">
           {hours.map((hour) => (
             <div key={hour} className="-translate-y-1.5 text-right text-[10px] text-bark-400" style={{ height: HOUR_HEIGHT }}>

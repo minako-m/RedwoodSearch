@@ -150,7 +150,7 @@ def get_plan(conn: Conn, user: CurrentUser) -> SavedPlan:
 def put_plan(plan: PlanIn, conn: Conn, user: CurrentUser) -> SavedPlan:
     try:
         return plans.save_plan(conn, user.id, plan)
-    except UnknownSections as e:
+    except (UnknownCourse, UnknownSections) as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 

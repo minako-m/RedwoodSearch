@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   type CourseDetail as Detail,
+  type CourseSummary,
   fetchCourse,
   type Meeting,
   type PrereqStatus,
@@ -16,7 +17,7 @@ import { planKey, QUARTER_EMOJI, type Quarter, usePlan } from './plan.ts'
 const ADD_BUTTON_WIDTH = 'w-[4.75rem]'
 
 // Which course and quarter a section row belongs to, so "+ Add" can put it on the calendar.
-type Context = { course: Detail; term: Term }
+export type Context = { course: Detail; term: Term }
 
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; course: Detail }
 
@@ -48,6 +49,7 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.className}`}>{badge.label}</span>
         {course.prereq.text && <span className="text-bark-500 italic">“{course.prereq.text}”</span>}
+        <CartButton course={course} />
       </div>
       {course.grading && (
         <p>
@@ -72,7 +74,8 @@ export function CourseDetail({ subject, code }: { subject: string; code: string 
 // Above this many sections of one kind (e.g. CS 106B's ~60 discussions), show a summary line instead.
 const COLLAPSE_OVER = 3
 
-function TermSections({ context }: { context: Context }) {
+// A quarter's sections with "+ Add" buttons. The shopping cart shows the same list.
+export function TermSections({ context }: { context: Context }) {
   const { sections } = context.term
   const byComponent = new Map<string, Section[]>()
   for (const section of sections.filter((s) => s.timing !== 'arranged')) {
@@ -143,6 +146,41 @@ function SectionRow({ section, context, delay }: { section: Section; context: Co
       )}
       <span className="text-bark-400">{formatUnits(section.units_min, section.units_max)}</span>
     </li>
+  )
+}
+
+// The course as a course-list row, which is what the shopping cart keeps.
+function toSummary(course: Detail): CourseSummary {
+  return {
+    subject: course.subject,
+    code: course.code,
+    title: course.title,
+    units_min: course.units_min,
+    units_max: course.units_max,
+    gers: course.gers,
+    terms: course.terms.map((t) => t.quarter),
+    career: course.career,
+    also_listed_as: course.cross_listings,
+  }
+}
+
+function CartButton({ course }: { course: Detail }) {
+  const plan = usePlan()
+  const name = `${course.subject} ${course.code}`
+  const inCart = plan.inCart(course.subject, course.code)
+  return (
+    <button
+      type="button"
+      onClick={() => (inCart ? plan.removeFromCart(course.subject, course.code) : plan.addToCart(toSummary(course)))}
+      aria-label={inCart ? `Remove ${name} from cart` : `Add ${name} to cart`}
+      className={`ml-auto shrink-0 cursor-pointer rounded-full border px-3 font-label text-xs leading-6 font-bold whitespace-nowrap ${
+        inCart
+          ? 'animate-pop border-amber-500 bg-amber-400 text-amber-950 hover:bg-amber-500'
+          : 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+      }`}
+    >
+      <span aria-hidden="true">🛒</span> {inCart ? <>In cart <span aria-hidden="true">✕</span></> : 'Add to cart'}
+    </button>
   )
 }
 

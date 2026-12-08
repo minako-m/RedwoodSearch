@@ -167,6 +167,13 @@ class SectionRef(BaseModel):
     class_id: int
 
 
+class CourseRef(BaseModel):
+    """A course by its listing name, e.g. CS 106B. Details are always looked up server-side."""
+
+    subject: str = Field(max_length=16)
+    code: str = Field(max_length=16)
+
+
 class BusyTimeIn(BaseModel):
     id: str = Field(max_length=64)
     label: str = Field(max_length=40)  # e.g. "Gym"
@@ -292,9 +299,11 @@ class PlanIn(BaseModel):
     quarter: Quarter
     sections: list[SectionRef] = Field(max_length=200)
     busy_times: list[BusyTimeIn] = Field(max_length=50)
+    cart: list[CourseRef] = Field(default=[], max_length=100)  # the shopping cart
 
 
 class SavedPlan(BaseModel):
     quarter: Quarter
     sections: list[ProposedSection]  # rebuilt from the catalog on every load
     busy_times: list[BusyTimeIn]
+    cart: list[CourseSummary]  # also rebuilt from the catalog

@@ -316,9 +316,10 @@ export type SavedPlanIn = {
   quarter: string
   sections: { term: string; class_id: number }[]
   busy_times: BusyTime[]
+  cart: { subject: string; code: string }[]
 }
-// Sections come back with full details, fresh from the catalog.
-export type SavedPlan = { quarter: string; sections: ProposedSection[]; busy_times: BusyTime[] }
+// Sections and cart courses come back with full details, fresh from the catalog.
+export type SavedPlan = { quarter: string; sections: ProposedSection[]; busy_times: BusyTime[]; cart: CourseSummary[] }
 
 export function fetchPlan(): Promise<SavedPlan> {
   return getJson('/api/plan', 'your saved calendar')

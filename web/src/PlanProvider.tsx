@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { type BusyTime, fetchPlan, type SavedPlanIn, savePlan } from './api.ts'
+import { type BusyTime, type CourseSummary, fetchPlan, type SavedPlanIn, savePlan } from './api.ts'
 import { type Plan, PlanContext, type PlannedSection, type Quarter } from './plan.ts'
 
 // Calendars from before sign-in existed lived in this browser only. They're merged into the
@@ -26,24 +26,28 @@ function forgetBrowserCopy() {
   }
 }
 
-// Only section identities go to the server; it looks up every detail from the catalog.
-function toSaved(planned: PlannedSection[], busy: BusyTime[], quarter: string): SavedPlanIn {
+// Only section and course identities go to the server; it looks up every detail from the catalog.
+function toSaved(planned: PlannedSection[], busy: BusyTime[], cart: CourseSummary[], quarter: string): SavedPlanIn {
   return {
     quarter,
     sections: planned.map((p) => ({ term: p.term, class_id: p.section.class_id })),
     busy_times: busy,
+    cart: cart.map((c) => ({ subject: c.subject, code: c.code })),
   }
 }
+
+const courseName = (c: { subject: string; code: string }) => `${c.subject} ${c.code}`
 
 function union<T>(first: T[], second: T[], id: (item: T) => string): T[] {
   const seen = new Set(first.map(id))
   return [...first, ...second.filter((item) => !seen.has(id(item)))]
 }
 
-// Holds the signed-in student's planned sections and busy times, saved to their account.
+// Holds the signed-in student's planned sections, busy times, and cart, saved to their account.
 export function PlanProvider({ children }: { children: ReactNode }) {
   const [planned, setPlanned] = useState<PlannedSection[]>(() => loadSaved(PLAN_KEY))
   const [busy, setBusy] = useState<BusyTime[]>(() => loadSaved(BUSY_KEY))
+  const [cart, setCart] = useState<CourseSummary[]>([])
   const [quarter, setQuarter] = useState<Quarter>(() => planned[0]?.quarter ?? 'Autumn')
   const [loaded, setLoaded] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
@@ -57,10 +61,11 @@ export function PlanProvider({ children }: { children: ReactNode }) {
       .then((server) => {
         if (cancelled) return
         const sections = server.sections as PlannedSection[]
-        onServer.current = JSON.stringify(toSaved(sections, server.busy_times, server.quarter))
+        onServer.current = JSON.stringify(toSaved(sections, server.busy_times, server.cart, server.quarter))
         // Anything already here (the browser copy, or a quick click) is added, never dropped.
         setPlanned((current) => union(sections, current, (p) => p.key))
         setBusy((current) => union(server.busy_times, current, (b) => b.id))
+        setCart((current) => union(server.cart, current, courseName))
         if (sections.length > 0 || server.busy_times.length > 0) setQuarter(server.quarter as Quarter)
         setLoaded(true)
       })
@@ -91,12 +96,12 @@ export function PlanProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loaded) return
-    const body = toSaved(planned, busy, quarter)
+    const body = toSaved(planned, busy, cart, quarter)
     if (JSON.stringify(body) === onServer.current) return
     pending.current = body
     const timer = setTimeout(() => void save(body), SAVE_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [loaded, planned, busy, quarter, save])
+  }, [loaded, planned, busy, cart, quarter, save])
 
   // Closing the tab right after a change still saves it.
   useEffect(() => {
@@ -124,6 +129,12 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     has: (key) => planned.some((p) => p.key === key),
     addBusy: (block) => setBusy((current) => [...current, block]),
     removeBusy: (id) => setBusy((current) => current.filter((b) => b.id !== id)),
+    cart,
+    addToCart: (course) =>
+      setCart((current) => (current.some((c) => courseName(c) === courseName(course)) ? current : [...current, course])),
+    removeFromCart: (subject, code) =>
+      setCart((current) => current.filter((c) => courseName(c) !== courseName({ subject, code }))),
+    inCart: (subject, code) => cart.some((c) => c.subject === subject && c.code === code),
     flush,
     syncError,
   }

@@ -10,7 +10,7 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from api.models import CourseSummary, SearchRequest, SearchResponse
+from api.models import CourseRef, CourseSummary, SearchRequest, SearchResponse
 from api.queries import DAY_NAMES
 
 _QUARTERS_OFFERED = (
@@ -171,6 +171,29 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
         page_size=request.page_size,
         courses=[CourseSummary(**row) for row in rows],
     )
+
+
+def course_summaries(conn: psycopg.Connection, refs: list[CourseRef]) -> list[CourseSummary]:
+    """The course-list rows for these courses, in the given order. Unknown courses are left out."""
+    rows = (
+        conn.cursor(row_factory=dict_row)
+        .execute(
+            sql.SQL(
+                "SELECT b.subject, b.code, b.title, b.units_min, b.units_max, b.gers, b.career,"
+                "  {quarters} AS terms,"
+                "  ARRAY(SELECT o.subject || ' ' || o.code FROM course_listings o"
+                "        WHERE o.course_id = b.course_id AND o.id <> b.id"
+                "        ORDER BY o.subject, o.code) AS also_listed_as"
+                " FROM unnest(%(subjects)s::text[], %(codes)s::text[]) WITH ORDINALITY"
+                "   AS r(subject, code, i)"
+                " JOIN course_listings b ON b.subject = r.subject AND b.code = r.code"
+                " ORDER BY r.i"
+            ).format(quarters=sql.SQL(_QUARTERS_OFFERED)),
+            {"subjects": [r.subject for r in refs], "codes": [r.code for r in refs]},
+        )
+        .fetchall()
+    )
+    return [CourseSummary(**row) for row in rows]
 
 
 def list_subjects(conn: psycopg.Connection) -> list[str]:
