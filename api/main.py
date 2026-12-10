@@ -45,6 +45,7 @@ from api.ratelimit import RateLimiter
 from api.schedule import UnknownCourse, UnknownSections, check_schedule, suggest_sections
 from api.search import list_subjects, search_courses
 from api.settings import settings
+from api.website import WEB_DIST, Website
 from db.settings import db_settings
 
 app = FastAPI(title="RedwoodSearch API")
@@ -345,3 +346,7 @@ def find_contacts(
 
 
 app.include_router(signed_in)
+
+# Last, so every /api route above takes precedence over the website's catch-all.
+if WEB_DIST.is_dir():
+    app.mount("/", Website(WEB_DIST), name="website")
