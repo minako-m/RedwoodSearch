@@ -6,6 +6,7 @@
   --color-cream: #fbf7f0;
   --color-duff: #dcc2a8;
   --color-duff-light: #e8d6c3;
+  --color-trunk: #9c4a2e; /* redwood bark, for the little decorative trees */
 
   --color-bark-50: #f8f2ea;
   --color-bark-100: #efe3d3;
@@ -102,6 +103,65 @@
 
 @utility animate-pop {
   animation: pop 0.35s var(--ease-spring) backwards;
+}
+
+/* The little decorative redwoods (Redwoods.tsx) sway from their base, like in a light breeze. */
+@keyframes sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* Trees hopping in turn while courses load. */
+@keyframes hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-7px);
+  }
+}
+
+/* The magnifying-glass "o" in the landing title: drops in from above while spinning, then rocks
+   back and forth around its lens, smaller each time, until it settles. */
+@keyframes drop-swing {
+  0% {
+    opacity: 0;
+    transform: translateY(-2.5em) rotate(-540deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.3);
+  }
+  10% {
+    opacity: 1;
+  }
+  42% {
+    transform: translateY(0) rotate(24deg);
+    animation-timing-function: ease-in-out;
+  }
+  58% {
+    transform: rotate(-16deg);
+  }
+  72% {
+    transform: rotate(10deg);
+  }
+  84% {
+    transform: rotate(-5deg);
+  }
+  93% {
+    transform: rotate(2deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@utility animate-drop-swing {
+  transform-origin: 50% 36%; /* the center of the lens */
+  animation: drop-swing 1.9s 0.55s backwards;
 }
 
 /* The landing photo drifts slowly in and out, like the canopy swaying overhead. It starts zoomed in

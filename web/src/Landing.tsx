@@ -32,8 +32,15 @@ export function Landing({ onStart, onSignedIn }: { onStart: (tab: Tab) => void; 
         {/* No background shape: a glow along the logo's outline makes it stand out on the photo. */}
         <Logo variant="color" decorative className="logo-glow animate-fade-down size-40 sm:size-56" />
 
-        <h1 className="font-display animate-enter mt-8 text-5xl font-black tracking-tight text-cream drop-shadow-lg [animation-delay:200ms] sm:text-7xl md:text-8xl">
-          RedwoodSearch
+        <h1
+          aria-label="RedwoodSearch"
+          className="font-display animate-enter mt-8 text-5xl font-black tracking-tight whitespace-nowrap text-cream drop-shadow-lg [animation-delay:200ms] sm:text-7xl md:text-8xl"
+        >
+          {/* The second "o" is a magnifying glass that drops in, spins, and rocks to a stop; the label
+              keeps the name "RedwoodSearch" for screen readers. */}
+          Redwo
+          <MagnifyingO />
+          dSearch
         </h1>
         <p className="animate-enter mt-4 max-w-xl text-base [animation-delay:350ms] text-redwood-50 drop-shadow sm:text-xl">
           Plan your Stanford quarter in plain English. Real classes from the 2026–27 catalog, on a calendar that
@@ -67,5 +74,24 @@ export function Landing({ onStart, onSignedIn }: { onStart: (tab: Tab) => void; 
         )}
       </div>
     </section>
+  )
+}
+
+// A magnifying glass the size of a lowercase "o" in the title font, measured from Archivo Black at
+// 100 units per em: the lens has the o's outline (59.5 wide, 55 tall, sitting on the baseline at
+// y=56) and the svg takes the o's full width, so neighboring letters keep their usual spacing. The
+// handle hangs below like a descender. Drawn in currentColor so it matches the title.
+function MagnifyingO() {
+  return (
+    <svg
+      viewBox="0 0 66.7 82"
+      aria-hidden="true"
+      className="animate-drop-swing mr-[-0.025em] inline-block h-[0.82em] w-[0.667em] overflow-visible align-[-0.26em]"
+    >
+      <ellipse cx="33.35" cy="29.6" rx="20.75" ry="18.6" fill="currentColor" fillOpacity={0.12} stroke="currentColor" strokeWidth={18} />
+      {/* A glint on the glass. */}
+      <path d="M26.5 29.5a7 6 0 0 1 6-6" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" opacity={0.6} />
+      <path d="M46.5 50.5 60 74" stroke="currentColor" strokeWidth={15} strokeLinecap="round" />
+    </svg>
   )
 }

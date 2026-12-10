@@ -3,6 +3,7 @@ import { type SearchFilters, type SearchResults, searchCourses } from './api.ts'
 import { CourseList } from './CourseList.tsx'
 import { Filters } from './Filters.tsx'
 import { Logo } from './Logo.tsx'
+import { Grove, Redwood } from './Redwoods.tsx'
 import { cleaned, isEmpty } from './searchFilters.ts'
 
 const PAGE_SIZE = 20
@@ -58,7 +59,17 @@ export function Browse({ initialFilters = {}, initialOpen }: { initialFilters?: 
   return (
     <>
       <div ref={top} className="mb-4 flex scroll-mt-24 flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-display text-4xl font-black tracking-tight text-redwood-800">Browse courses</h1>
+        <div className="flex items-end gap-3">
+          <h1 className="font-display text-4xl font-black tracking-tight text-redwood-800">Browse courses</h1>
+          <Grove
+            className="mb-1"
+            trees={[
+              [28, 'var(--color-redwood-600)'],
+              [42, 'var(--color-redwood-500)', true],
+              [24, 'var(--color-redwood-400)'],
+            ]}
+          />
+        </div>
         {results && (
           <span className="animate-pop rounded-full bg-redwood-50 px-3 py-1 font-label text-sm font-semibold text-redwood-700">
             {isEmpty(cleaned(filters))
@@ -72,7 +83,16 @@ export function Browse({ initialFilters = {}, initialOpen }: { initialFilters?: 
 
       {state.status === 'error' && <p className="rounded-2xl bg-bark-100 px-4 py-3 text-bark-800">{state.message}</p>}
       {!results && state.status === 'loading' && (
-        <p className="animate-pulse text-center text-bark-500">Gathering courses…</p>
+        <div className="flex flex-col items-center gap-3 py-6 text-bark-500">
+          <span aria-hidden="true" className="flex items-end gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} style={{ animation: `hop 1.1s ease-in-out ${i * 0.15}s infinite` }}>
+                <Redwood height={i === 1 ? 48 : 34} face sway={0} />
+              </span>
+            ))}
+          </span>
+          <p>Gathering courses…</p>
+        </div>
       )}
       {results && (
         <div className={`transition-opacity duration-300 ${state.status === 'loading' ? 'opacity-60' : ''}`}>

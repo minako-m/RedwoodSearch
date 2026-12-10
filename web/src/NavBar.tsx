@@ -1,6 +1,7 @@
 import { useAuth } from './auth.ts'
 import { Logo } from './Logo.tsx'
 import { usePlan } from './plan.ts'
+import { Grove, Treeline } from './Redwoods.tsx'
 
 export type Tab = 'home' | 'browse' | 'assistant'
 
@@ -20,8 +21,10 @@ export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
   }
 
   return (
-    <nav className="animate-fade-down sticky top-0 z-10 bg-redwood-800 text-cream shadow-md shadow-redwood-900/20">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+    <nav className="animate-fade-down sticky top-0 z-10 overflow-hidden bg-redwood-800 text-cream shadow-md shadow-redwood-900/20">
+      {/* A far-off forest edge along the bottom, behind everything. */}
+      <Treeline color="var(--color-redwood-700)" className="absolute inset-x-0 bottom-0 opacity-70" />
+      <div className="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <a href="#home" onClick={() => onChange('home')} className="flex items-center gap-2">
           <Logo variant="white" decorative className="size-9" />
           <span className="font-display text-2xl font-black tracking-tight">RedwoodSearch</span>
@@ -49,6 +52,15 @@ export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
             </a>
           ))}
         </div>
+        {/* Three little redwoods standing on the bottom edge of the bar. */}
+        <Grove
+          className="-mb-3 hidden self-end md:inline-flex"
+          trees={[
+            [32, 'var(--color-redwood-400)'],
+            [48, 'var(--color-redwood-300)', true],
+            [38, 'var(--color-redwood-500)', true],
+          ]}
+        />
         {user && (
           <div className="ml-auto flex items-center gap-3">
             {user.picture_url && (
