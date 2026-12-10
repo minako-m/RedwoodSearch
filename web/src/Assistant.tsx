@@ -5,6 +5,7 @@ import { filterLabels } from './filterLabels.ts'
 import { Logo } from './Logo.tsx'
 import { usePlan } from './plan.ts'
 import { ProposalCard } from './Proposal.tsx'
+import { ReplyText } from './ReplyText.tsx'
 
 type Message =
   | { from: 'student'; text: string }
@@ -96,9 +97,9 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
                 {'reply' in message && (
                   <div className="space-y-3">
                     {message.reply.reply && (
-                      <p className="inline-block max-w-[90%] rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-900">
-                        {message.reply.reply}
-                      </p>
+                      <div className="inline-block max-w-[90%] rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-900">
+                        <ReplyText text={message.reply.reply} />
+                      </div>
                     )}
                     {message.reply.proposal && <ProposalCard proposal={message.reply.proposal} />}
                     {message.reply.search && <SearchReply result={message.reply.search} onOpenInBrowse={onOpenInBrowse} />}
