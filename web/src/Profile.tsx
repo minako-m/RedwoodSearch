@@ -11,6 +11,7 @@ import {
   saveProfile,
 } from './api.ts'
 import { QUARTER_EMOJI, QUARTERS } from './plan.ts'
+import { Grove, Redwood } from './Redwoods.tsx'
 
 const SAVE_DELAY_MS = 700 // wait for a pause in typing before saving
 const FIRST_YEAR = 2026
@@ -69,7 +70,19 @@ export function Profile() {
   }, [form])
 
   if (loadError) return <p className="rounded-2xl bg-bark-100 px-4 py-3 text-bark-800">{loadError}</p>
-  if (!form || !majors || !saved) return <p className="animate-pulse text-center text-bark-500">Loading your profile…</p>
+  if (!form || !majors || !saved)
+    return (
+      <div className="flex flex-col items-center gap-3 py-6 text-bark-500">
+        <span aria-hidden="true" className="flex items-end gap-1">
+          {[0, 1, 2].map((i) => (
+            <span key={i} style={{ animation: `hop 1.1s ease-in-out ${i * 0.15}s infinite` }}>
+              <Redwood height={i === 1 ? 48 : 34} face sway={0} />
+            </span>
+          ))}
+        </span>
+        <p>Loading your profile…</p>
+      </div>
+    )
 
   const set = (change: Partial<ProfileIn>) => setForm({ ...form, ...change })
   const major = majors.find((m) => m.slug === form.major) ?? null
@@ -80,7 +93,17 @@ export function Profile() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-display text-4xl font-black tracking-tight text-redwood-800">My profile</h1>
+        <div className="flex items-end gap-3">
+          <h1 className="font-display text-4xl font-black tracking-tight text-redwood-800">My profile</h1>
+          <Grove
+            className="mb-1"
+            trees={[
+              [24, 'var(--color-redwood-400)'],
+              [40, 'var(--color-redwood-600)', true],
+              [30, 'var(--color-redwood-500)', true],
+            ]}
+          />
+        </div>
         <SaveStatus status={status} />
       </div>
       <p className="mb-4 text-sm text-bark-600">
@@ -222,7 +245,16 @@ function Contacts({ major, saved, onFound }: { major: Major | null; saved: Saved
 
   return (
     <section aria-label="Who to contact" className="mt-6 rounded-3xl border border-bark-100 bg-white p-5 shadow-sm">
-      <h2 className="font-display text-2xl font-black text-redwood-800">Who to contact</h2>
+      <div className="flex items-end gap-2">
+        <h2 className="font-display text-2xl font-black text-redwood-800">Who to contact</h2>
+        <Grove
+          className="mb-1"
+          trees={[
+            [26, 'var(--color-redwood-500)', true],
+            [18, 'var(--color-redwood-300)'],
+          ]}
+        />
+      </div>
       {!major ? (
         <p className="mt-2 text-sm text-bark-500">Pick your major above to see your department's contacts.</p>
       ) : (

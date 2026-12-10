@@ -5,6 +5,7 @@ import { filterLabels } from './filterLabels.ts'
 import { Logo } from './Logo.tsx'
 import { usePlan } from './plan.ts'
 import { ProposalCard } from './Proposal.tsx'
+import { Redwood, Treeline } from './Redwoods.tsx'
 import { ReplyText } from './ReplyText.tsx'
 
 type Message =
@@ -71,7 +72,12 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
   }
 
   return (
-    <section aria-label="AI assistant" className="flex min-h-[32rem] flex-col rounded-3xl border border-bark-100 bg-white shadow-sm">
+    <section
+      aria-label="AI assistant"
+      className="flex min-h-[32rem] flex-col overflow-hidden rounded-3xl border border-bark-100 bg-white shadow-sm"
+    >
+      {/* A pale forest edge along the top of the chat. */}
+      <Treeline color="var(--color-redwood-100)" className="px-4 pt-2" />
       <ul className="flex-1 space-y-4 p-5">
         {messages.map((message, i) =>
           message.from === 'student' ? (
@@ -85,7 +91,15 @@ export function Assistant({ onOpenInBrowse }: { onOpenInBrowse: (filters: Search
               </span>
               <div className="min-w-0 flex-1">
                 {'pending' in message && (
-                  <p className="inline-block animate-pulse rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-700">
+                  <p className="inline-flex items-end gap-2 rounded-2xl rounded-tl-sm bg-redwood-50 px-4 py-2 text-redwood-700">
+                    {/* Little trees hopping in turn while the assistant works. */}
+                    <span aria-hidden="true" className="flex items-end gap-0.5">
+                      {[0, 1, 2].map((i) => (
+                        <span key={i} style={{ animation: `hop 1.1s ease-in-out ${i * 0.15}s infinite` }}>
+                          <Redwood height={i === 1 ? 22 : 16} face={i === 1} sway={0} />
+                        </span>
+                      ))}
+                    </span>
                     Thinking…
                   </p>
                 )}
