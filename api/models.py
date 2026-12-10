@@ -307,3 +307,61 @@ class SavedPlan(BaseModel):
     sections: list[ProposedSection]  # rebuilt from the catalog on every load
     busy_times: list[BusyTimeIn]
     cart: list[CourseSummary]  # also rebuilt from the catalog
+
+
+# --- the Profile tab -----------------------------------------------------------------------------
+
+
+class DepartmentEmail(BaseModel):
+    label: str  # "Inquiries"
+    email: str
+
+
+class DirectoryLink(BaseModel):
+    label: str  # "Administrative Staff"
+    url: str
+
+
+class DepartmentContacts(BaseModel):
+    """A department's contact details, from its Stanford Bulletin "Contact Us" page."""
+
+    name: str  # "Computer Science"
+    website: str | None
+    address: str | None  # lines separated by newlines
+    phone: str | None
+    emails: list[DepartmentEmail]
+    directories: list[DirectoryLink]
+    source_url: str
+
+
+class Major(BaseModel):
+    slug: str  # "computer-science--bachelor-of-science"
+    name: str  # "Computer Science"
+    degree: Literal["BA", "BS"]
+    url: str  # its requirements page in the Bulletin
+    contacts: DepartmentContacts
+
+
+class FoundContact(BaseModel):
+    """A named contact Claude found on a stanford.edu page; the server checked that the name and
+    email both appear on that page."""
+
+    name: str
+    role: str
+    email: str
+    source_url: str
+
+
+class ProfileIn(BaseModel):
+    major: str | None = Field(default=None, max_length=120)  # a Major slug
+    track: str = Field(default="", max_length=120)
+    honors: bool | None = None
+    graduation: str | None = Field(default=None, pattern=r"^(Autumn|Winter|Spring|Summer) 20\d\d$")
+
+
+class Profile(BaseModel):
+    major: Major | None
+    track: str
+    honors: bool | None
+    graduation: str | None
+    found_contacts: list[FoundContact] | None  # None: not looked for since the major was set

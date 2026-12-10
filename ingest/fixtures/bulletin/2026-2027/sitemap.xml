@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A trimmed copy of the Bulletin's sitemap: three majors, plus pages that aren't majors. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://bulletin.stanford.edu/programs/undergraduate/aeronautics-and-astronautics/bachelor-of-science</loc></url>
+<url><loc>https://bulletin.stanford.edu/programs/undergraduate/aeronautics-and-astronautics/contact-us</loc></url>
+<url><loc>https://bulletin.stanford.edu/programs/undergraduate/computer-science/bachelor-of-science</loc></url>
+<url><loc>https://bulletin.stanford.edu/programs/undergraduate/computer-science/minor</loc></url>
+<url><loc>https://bulletin.stanford.edu/programs/undergraduate/psychology/bachelor-of-arts</loc></url>
+<url><loc>https://bulletin.stanford.edu/programs/graduate/psychology/doctor-of-philosophy</loc></url>
+</urlset>

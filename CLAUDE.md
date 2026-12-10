@@ -27,6 +27,11 @@ count, never overlaps the plan already had (`core.suggest.new_conflicts`). Don't
 AI search (`api/nl_search.py`): Claude fills in `ParsedQuery` only; `to_filters` validates it into `SearchFilters`.
 Tests use a fake parser and must never call the real API. AI search: expand topic words into keywords for `SearchFilters.query`; ignore taste words ("fun",
 "easy") silently, with no UI note. Ranking by them needs student reviews (README → Future work).
+Profile (`api/profile.py`): major (picked from the Bulletin's majors, loaded by `ingest/bulletin_contacts.py`
+with each department's Contact Us details), track, honors, graduation quarter. The chat reads it from
+the database (never from the request), with typed text quoted. "Find a named contact" (`api/contact_finder.py`,
+approved 2026-12-07) is a separate Claude call whose only web tools are search/fetch limited to stanford.edu; a
+contact is kept only if the server itself finds its name and email on the cited stanford.edu page.
 Sign-in (`api/auth.py`): Google ID token → our own random session key sent as `Authorization: Bearer`
 (website and API are on different sites, so no cookies); only its hash is stored. Saved calendars
 (`api/plans.py`) store section refs and busy times; details are rebuilt from the catalog on load.

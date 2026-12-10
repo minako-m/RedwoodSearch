@@ -3,11 +3,12 @@ import { Logo } from './Logo.tsx'
 import { usePlan } from './plan.ts'
 import { Grove, Treeline } from './Redwoods.tsx'
 
-export type Tab = 'home' | 'browse' | 'assistant'
+export type Tab = 'home' | 'browse' | 'assistant' | 'profile'
 
 const TABS: { id: Exclude<Tab, 'home'>; label: string }[] = [
   { id: 'browse', label: 'Browse courses' },
   { id: 'assistant', label: 'AI assistant' },
+  { id: 'profile', label: 'My profile' },
 ]
 
 export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
@@ -29,12 +30,12 @@ export function NavBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => vo
           <Logo variant="white" decorative className="size-9" />
           <span className="font-display text-2xl font-black tracking-tight">RedwoodSearch</span>
         </a>
-        <div role="tablist" aria-label="Sections" className="relative grid grid-cols-2 gap-1 rounded-full bg-redwood-900/40 p-1">
+        <div role="tablist" aria-label="Sections" className="relative grid grid-cols-3 gap-1 rounded-full bg-redwood-900/40 p-1">
           {/* One cream pill slides under whichever tab is selected. */}
           <span
             aria-hidden="true"
-            className="absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-full bg-cream shadow-sm transition-transform duration-500 ease-(--ease-spring)"
-            style={{ transform: tab === 'assistant' ? 'translateX(calc(100% + 0.25rem))' : 'none' }}
+            className="absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-full bg-cream shadow-sm transition-transform duration-500 ease-(--ease-spring)"
+            style={{ transform: `translateX(calc(${Math.max(0, TABS.findIndex((t) => t.id === tab))} * (100% + 0.25rem)))` }}
           />
           {TABS.map(({ id, label }) => (
             <a

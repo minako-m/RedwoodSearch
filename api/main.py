@@ -9,15 +9,19 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from api import auth, plans, queries
+from api import auth, plans, profile, queries
 from api.chat import ChatModel, ChatRequest, ChatResponse, ClaudeChatModel, run_chat
+from api.contact_finder import ClaudeContactFinder, ContactFinder, fetch_stanford_page
 from api.models import (
     CourseDetail,
     GoogleSignIn,
+    Major,
     Me,
     NLSearchRequest,
     NLSearchResponse,
     PlanIn,
+    Profile,
+    ProfileIn,
     SavedPlan,
     ScheduleCheckRequest,
     ScheduleCheckResponse,
@@ -277,15 +281,65 @@ def get_chat_model() -> ChatModel:
 def chat(
     request: ChatRequest,
     conn: Conn,
+    user: CurrentUser,
     model: Annotated[ChatModel, Depends(get_chat_model)],
     parser: Annotated[QueryParser, Depends(get_query_parser)],
     today: Annotated[date, Depends(get_today)],
 ) -> ChatResponse:
-    """The assistant: searches, and proposes calendar changes the student can apply."""
+    """The assistant: searches, and proposes calendar changes the student can apply. It also sees
+    the student's saved profile (looked up here, never taken from the request)."""
+    about = profile.profile_summary(profile.load_profile(conn, user.id))
     try:
-        return run_chat(conn, request, model, parser, today)
+        return run_chat(conn, request, model, parser, today, profile=about)
     except AIUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
+
+
+# --- the Profile tab -----------------------------------------------------------------------------
+
+
+@signed_in.get("/api/majors")
+def get_majors(conn: Conn) -> list[Major]:
+    """Undergraduate majors, each with its department's contacts from the Stanford Bulletin."""
+    return profile.list_majors(conn)
+
+
+@signed_in.get("/api/profile")
+def get_profile(conn: Conn, user: CurrentUser) -> Profile:
+    return profile.load_profile(conn, user.id)
+
+
+@signed_in.put("/api/profile")
+def put_profile(body: ProfileIn, conn: Conn, user: CurrentUser) -> Profile:
+    try:
+        return profile.save_profile(conn, user.id, body)
+    except profile.UnknownMajor as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+def get_contact_finder() -> ContactFinder:
+    try:
+        return ClaudeContactFinder(_claude_client(), fetch_stanford_page)
+    except anthropic.AnthropicError as e:
+        raise HTTPException(
+            status_code=503, detail="The contact search isn't set up on this server."
+        ) from e
+
+
+@signed_in.post("/api/profile/find-contacts", dependencies=[Depends(limit_ai_requests)])
+def find_contacts(
+    conn: Conn, user: CurrentUser, finder: Annotated[ContactFinder, Depends(get_contact_finder)]
+) -> Profile:
+    """Search stanford.edu for named contacts in the student's major; keeps only verified ones."""
+    current = profile.load_profile(conn, user.id)
+    if current.major is None:
+        raise HTTPException(status_code=409, detail="Pick your major first.")
+    try:
+        found = finder.find(current.major)
+    except AIUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    profile.save_found_contacts(conn, user.id, current.major.slug, found)
+    return profile.load_profile(conn, user.id)
 
 
 app.include_router(signed_in)

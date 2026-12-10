@@ -1,4 +1,4 @@
-.PHONY: setup db db-down migrate seed seed-full fetch fixture api web check check-api check-web eval eval-chat
+.PHONY: setup db db-down migrate seed seed-full fetch contacts fixture api web check check-api check-web eval eval-chat
 
 setup:  ## Install all dependencies and git hooks
 	uv sync
@@ -14,14 +14,18 @@ db-down:
 migrate:  ## Apply pending schema migrations to the local database
 	uv run python -m db.migrate
 
-seed:  ## Load the test snapshot (~200 courses) into the local database
+seed:  ## Load the test snapshot (~200 courses, 3 majors) into the local database
 	uv run python -m ingest.load --source ingest/fixtures/2026-2027
+	uv run python -m ingest.bulletin_contacts --no-fetch --source ingest/fixtures/bulletin/2026-2027
 
 seed-full:  ## Load the whole downloaded catalog (run `make fetch` first)
 	uv run python -m ingest.load --source data/raw/2026-2027
 
 fetch:  ## Download this year's offered courses from ExploreCourses into data/raw (~5 min)
 	uv run python -m ingest.fetch
+
+contacts:  ## Download majors' department contacts from the Bulletin and load them (~30 min; needs ingest.bulletin_fetch's sitemap)
+	uv run python -m ingest.bulletin_contacts
 
 fixture:  ## Rebuild the ~200-course test snapshot in ingest/fixtures from data/raw
 	uv run python -m ingest.make_fixture

@@ -10,13 +10,15 @@ import { Landing } from './Landing.tsx'
 import { NavBar, type Tab } from './NavBar.tsx'
 import { usePlan } from './plan.ts'
 import { PlanProvider } from './PlanProvider.tsx'
+import { Profile } from './Profile.tsx'
 import { cleaned } from './searchFilters.ts'
 
-// The page lives in the address (#browse, #assistant; nothing or #home is the landing page), so a
+// The page lives in the address (#browse, #assistant, #profile; nothing or #home is the landing page), so a
 // refresh keeps you where you were and the back button works.
 function tabFromHash(): Tab {
   if (window.location.hash === '#browse') return 'browse'
   if (window.location.hash === '#assistant') return 'assistant'
+  if (window.location.hash === '#profile') return 'profile'
   return 'home'
 }
 
@@ -132,6 +134,12 @@ function Site() {
             <div hidden={tab !== 'assistant'} className="animate-enter">
               <Assistant onOpenInBrowse={openInBrowse} />
             </div>
+            {/* Mounted only while open, so it shows the latest saved profile each time. */}
+            {tab === 'profile' && (
+              <div className="animate-enter">
+                <Profile />
+              </div>
+            )}
           </main>
           <aside className={`animate-enter [animation-delay:120ms] ${STICKY}`}>
             <SyncNotice />

@@ -106,6 +106,11 @@ else the first listed of each kind), and call propose_changes with check_conflic
 of that kind (the first listed that isn't on the calendar, unless the student said which), and \
 propose removing the old one and adding it. Don't ask first; they can ask for another.
 - Removing a course: use the class ids from the student's calendar below.
+- The student's profile (major, track, honors, graduation quarter) and their major department's \
+contacts are below the calendar. Use them when the student says "my major", "before I graduate", \
+or asks who to contact about registration; give contact details \
+exactly as written there and say where they came from. If the profile isn't filled in, suggest the \
+Profile tab.
 - Do both in one propose_changes call when the student asks for both ("remove X and add Y").
 - With check_conflicts true, only conflicts your change adds count; overlaps already on the \
 calendar are the student's business. If it reports a problem, fix it (another option, or another \
@@ -593,6 +598,7 @@ def run_chat(
     model: ChatModel,
     parser: QueryParser,
     today: date,
+    profile: str = "",  # the student's profile summary (api.profile.profile_summary)
 ) -> ChatResponse:
     terms = {q: name for name, q in conn.execute("SELECT name, quarter FROM terms")}
     session = Session(conn=conn, request=request, parser=parser, today=today, terms=terms)
@@ -606,6 +612,8 @@ def run_chat(
         elif messages or role == "user":
             messages.append({"role": role, "content": turn.text})
     context = calendar_context(quarter_calendar(conn), today) + "\n\n" + plan_summary(session)
+    if profile:
+        context += "\n\n" + profile
     latest = f"{context}\n\nStudent: {request.message.strip()}"
     if messages and messages[-1]["role"] == "user":
         messages[-1]["content"] += "\n\n" + latest

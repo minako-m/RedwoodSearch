@@ -1001,6 +1001,93 @@ describe('Shopping cart', () => {
   })
 })
 
+describe('Profile', () => {
+  const CONTACTS = {
+    name: 'Psychology',
+    website: 'https://psychology.stanford.edu/',
+    address: 'Department of Psychology\n450 Jane Stanford Way',
+    phone: '(650) 725-2400',
+    emails: [{ label: 'Inquiries', email: 'psych-info@lists.stanford.edu' }],
+    directories: [{ label: 'Administrative Staff', url: 'https://psychology.stanford.edu/people/administrative-staff' }],
+    source_url: 'https://bulletin.stanford.edu/programs/undergraduate/psychology/contact-us',
+  }
+  const PSYCH = { slug: 'psychology--bachelor-of-arts', name: 'Psychology', degree: 'BA', url: 'https://x', contacts: CONTACTS }
+  const EMPTY = {
+    major: null, track: '', honors: null, graduation: null, found_contacts: null,
+  } // fmt: skip
+  const SAVED = { ...EMPTY, major: PSYCH }
+  const PERSON = {
+    name: 'Pat Doe',
+    role: 'Student Services Officer',
+    email: 'pdoe@stanford.edu',
+    source_url: 'https://psychology.stanford.edu/people/administrative-staff',
+  }
+
+  beforeEach(() => {
+    window.location.hash = '#profile'
+  })
+
+  function savedProfiles(fetch: ReturnType<typeof mockApi>): Record<string, unknown>[] {
+    return fetch.mock.calls
+      .filter(([p, init]) => p === '/api/profile' && init?.method === 'PUT')
+      .map(([, init]) => JSON.parse(String(init?.body)))
+  }
+
+  it('shows the department contacts as soon as a major is picked, and saves it', async () => {
+    const fetch = mockApi({ '/api/majors': [PSYCH], '/api/profile': EMPTY })
+    render(<App />)
+    expect(screen.getByRole('tab', { name: 'My profile' })).toHaveAttribute('aria-selected', 'true')
+    const contacts = await screen.findByRole('region', { name: 'Who to contact' })
+    expect(within(contacts).getByText(/Pick your major above/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Major'), { target: { value: PSYCH.slug } })
+    expect(within(contacts).getByRole('link', { name: 'psych-info@lists.stanford.edu' })).toHaveAttribute(
+      'href',
+      'mailto:psych-info@lists.stanford.edu',
+    )
+    expect(within(contacts).getByRole('link', { name: '(650) 725-2400' })).toHaveAttribute('href', 'tel:6507252400')
+    expect(within(contacts).getByRole('link', { name: 'Stanford Bulletin' })).toHaveAttribute('href', CONTACTS.source_url)
+    await waitFor(() => expect(savedProfiles(fetch).at(-1)?.major).toBe(PSYCH.slug), { timeout: 2000 })
+  })
+
+  it('saves honors and the graduation quarter', async () => {
+    const fetch = mockApi({ '/api/majors': [PSYCH], '/api/profile': SAVED })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('radio', { name: 'Honors' }))
+    fireEvent.change(screen.getByLabelText('Graduation quarter'), { target: { value: 'Spring' } })
+    fireEvent.change(screen.getByLabelText('Graduation year'), { target: { value: '2029' } })
+    await waitFor(
+      () =>
+        expect(savedProfiles(fetch).at(-1)).toMatchObject({
+          major: PSYCH.slug,
+          honors: true,
+          graduation: 'Spring 2029',
+        }),
+      { timeout: 2000 },
+    )
+  })
+
+  it('finds named contacts on request', async () => {
+    const fetch = mockApi({
+      '/api/majors': [PSYCH],
+      '/api/profile': SAVED,
+      '/api/profile/find-contacts': { ...SAVED, found_contacts: [PERSON] },
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: '✨ Find a named contact' }))
+    expect(await screen.findByText('Pat Doe')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'pdoe@stanford.edu' })).toHaveAttribute('href', 'mailto:pdoe@stanford.edu')
+    expect(screen.getByText(/double-check before you email/)).toBeInTheDocument()
+    expect(fetch.mock.calls.some(([p, init]) => p === '/api/profile/find-contacts' && init?.method === 'POST')).toBe(true)
+  })
+
+  it('says so when no named contacts turned up', async () => {
+    mockApi({ '/api/majors': [PSYCH], '/api/profile': { ...SAVED, found_contacts: [] } })
+    render(<App />)
+    expect(await screen.findByText(/No named contacts turned up/)).toBeInTheDocument()
+  })
+})
+
 describe('formatTime', () => {
   it('formats minutes since midnight', () => {
     expect(formatTime(0)).toBe('12:00 AM')

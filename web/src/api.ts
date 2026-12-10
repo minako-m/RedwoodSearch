@@ -334,3 +334,49 @@ export function savePlan(plan: SavedPlanIn, keepalive = false): Promise<SavedPla
     keepalive,
   })
 }
+
+// --- the Profile tab (mirrors api/models.py) ---
+
+export type DepartmentContacts = {
+  name: string
+  website: string | null
+  address: string | null // lines separated by newlines
+  phone: string | null
+  emails: { label: string; email: string }[]
+  directories: { label: string; url: string }[]
+  source_url: string // its Stanford Bulletin "Contact Us" page
+}
+
+export type Major = { slug: string; name: string; degree: 'BA' | 'BS'; url: string; contacts: DepartmentContacts }
+
+// A named contact Claude found on a stanford.edu page; the server checked the page shows both.
+export type FoundContact = { name: string; role: string; email: string; source_url: string }
+
+export type ProfileIn = {
+  major: string | null // a Major slug
+  track: string
+  honors: boolean | null
+  graduation: string | null // "Spring 2028"
+}
+
+export type Profile = Omit<ProfileIn, 'major'> & { major: Major | null; found_contacts: FoundContact[] | null }
+
+export function fetchMajors(): Promise<Major[]> {
+  return getJson('/api/majors', 'majors')
+}
+
+export function fetchProfile(): Promise<Profile> {
+  return getJson('/api/profile', 'your profile')
+}
+
+export function saveProfile(profile: ProfileIn): Promise<Profile> {
+  return getJson('/api/profile', 'your profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(profile),
+  })
+}
+
+export function findContacts(): Promise<Profile> {
+  return getJson('/api/profile/find-contacts', 'contacts', { method: 'POST' })
+}
