@@ -43,8 +43,7 @@ export function Landing({ onStart, onSignedIn }: { onStart: (tab: Tab) => void; 
           dSearch
         </h1>
         <p className="animate-enter mt-4 max-w-xl text-base [animation-delay:350ms] text-redwood-50 drop-shadow sm:text-xl">
-          Plan your Stanford quarter in plain English. Real classes from the 2026–27 catalog, on a calendar that
-          fits your week.
+          Plan your Stanford quarter in plain English.
         </p>
 
         {!user && (
