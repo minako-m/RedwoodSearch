@@ -3,6 +3,7 @@ import { BusyTimeForm } from './BusyTimeForm.tsx'
 import { hourRange, toBlocks, visibleDays } from './calendarLayout.ts'
 import { Logo } from './Logo.tsx'
 import { componentName, formatTime, formatUnits } from './format.ts'
+import { downloadICalendar, hasCalendarEvents } from './ical.ts'
 import { CART_DRAG_TYPE, type PlannedSection, QUARTER_EMOJI, QUARTERS, usePlan } from './plan.ts'
 import { useUnitTotal } from './useUnitTotal.ts'
 
@@ -205,6 +206,7 @@ export function Calendar({
           ))}
         </ul>
       )}
+      {hasCalendarEvents(inQuarter) && <ExportButtons sections={inQuarter} />}
 
       <div className="mt-4 border-t border-bark-100 pt-3">
         <div className="flex items-center justify-between">
@@ -247,6 +249,42 @@ export function Calendar({
         )}
       </div>
     </section>
+  )
+}
+
+const GOOGLE_IMPORT = 'https://calendar.google.com/calendar/r/settings/export'
+const EXPORT_BUTTON =
+  'cursor-pointer rounded-full border border-redwood-300 px-3 text-xs leading-7 font-bold text-redwood-700 transition hover:bg-redwood-50'
+
+// Google Calendar can't be handed a file from another site, so its button downloads the same .ics
+// and opens Google's Import page, where the student picks the file.
+function ExportButtons({ sections }: { sections: PlannedSection[] }) {
+  const [sentToGoogle, setSentToGoogle] = useState(false)
+  const filename = `stanford-classes-${sections[0].term.toLowerCase().replace(/\s+/g, '-')}.ics`
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            downloadICalendar(sections, filename)
+            window.open(GOOGLE_IMPORT, '_blank', 'noopener')
+            setSentToGoogle(true)
+          }}
+          className={EXPORT_BUTTON}
+        >
+          📅 Add to Google Calendar
+        </button>
+        <button type="button" onClick={() => downloadICalendar(sections, filename)} className={EXPORT_BUTTON}>
+          ⬇ Download .ics <span className="font-normal text-bark-500">(Apple, Outlook)</span>
+        </button>
+      </div>
+      {sentToGoogle && (
+        <p role="status" className="animate-enter mt-2 text-xs text-bark-500">
+          In the Google tab, choose <span className="font-bold">{filename}</span> from your downloads and press Import.
+        </p>
+      )}
+    </div>
   )
 }
 

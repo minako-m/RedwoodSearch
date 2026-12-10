@@ -829,6 +829,30 @@ describe('Saved calendar', () => {
     expect(localStorage.getItem('redwoodsearch.plan.v1')).toBeNull() // now only in the account
   })
 
+  it('downloads the week as a calendar file, and opens Google Calendar to import it', async () => {
+    mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [], cart: [] } })
+    const files: Blob[] = []
+    vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => (files.push(blob), 'blob:x'), revokeObjectURL: () => {} })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    render(<App />)
+    const calendar = screen.getByRole('region', { name: 'Weekly calendar' })
+
+    fireEvent.click(await within(calendar).findByRole('button', { name: /Download \.ics/ }))
+    expect(click).toHaveBeenCalledTimes(1)
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('stanford-classes-2026-2027-autumn.ics')
+    const ics = await files[0].text()
+    expect(ics).toContain('SUMMARY:CS 107 Lecture')
+    expect(ics).toContain('RRULE:FREQ=WEEKLY;BYDAY=TU,TH;')
+
+    fireEvent.click(within(calendar).getByRole('button', { name: '📅 Add to Google Calendar' }))
+    expect(files).toHaveLength(2)
+    expect(open).toHaveBeenCalledWith('https://calendar.google.com/calendar/r/settings/export', '_blank', 'noopener')
+    expect(within(calendar).getByRole('status')).toHaveTextContent('press Import')
+    click.mockRestore()
+    open.mockRestore()
+  })
+
   it("doesn't save when nothing changed", async () => {
     const fetch = mockApi({ '/api/plan': { quarter: 'Autumn', sections: [CS107], busy_times: [], cart: [] } })
     render(<App />)
