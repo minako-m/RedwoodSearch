@@ -138,6 +138,12 @@ class SearchFilters(BaseModel):
     end_before: int | None = Field(
         default=None, ge=1, le=1440, description="Minutes since midnight; no meetings after."
     )
+    requirement: int | None = Field(
+        default=None,
+        ge=1,
+        description="Counts toward this major requirement (a requirement_rules id), including "
+        "the rules nested in it.",
+    )
 
     @property
     def has_time_filter(self) -> bool:

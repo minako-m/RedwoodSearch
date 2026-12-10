@@ -44,6 +44,19 @@ EXISTS (
                      OR m.start_minute < %(start_after)s OR m.end_minute > %(end_before)s)))))
 """
 
+# Courses that count toward a major requirement: every course in the rule's options and in the
+# options of rules nested inside it, matched by course_id (so other listings of a course count too).
+_COUNTS_TOWARD = """
+l.course_id IN (
+  WITH RECURSIVE tree(rule_id) AS (
+    SELECT %(requirement)s::int
+    UNION
+    SELECT r.id FROM requirement_rules r
+    JOIN rule_options o ON o.id = r.parent_option_id JOIN tree ON tree.rule_id = o.rule_id
+  )
+  SELECT unnest(o.course_ids) FROM rule_options o JOIN tree ON tree.rule_id = o.rule_id)
+"""
+
 _CODE_LIKE = re.compile(r"^\s*([A-Za-z&]{1,10})\s*(\d{1,3}[A-Za-z]{0,4})?\s*$")
 
 
@@ -113,6 +126,9 @@ def search_courses(conn: psycopg.Connection, request: SearchRequest) -> SearchRe
     if f.careers:
         params["careers"] = list(f.careers)
         where.append(sql.SQL("l.career = ANY(%(careers)s)"))
+    if f.requirement is not None:
+        params["requirement"] = f.requirement
+        where.append(sql.SQL(_COUNTS_TOWARD))
     if f.has_time_filter:
         params.update(
             no_quarters=not f.quarters,

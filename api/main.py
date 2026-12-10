@@ -288,9 +288,11 @@ def chat(
 ) -> ChatResponse:
     """The assistant: searches, and proposes calendar changes the student can apply. It also sees
     the student's saved profile (looked up here, never taken from the request)."""
-    about = profile.profile_summary(profile.load_profile(conn, user.id))
+    saved = profile.load_profile(conn, user.id)
+    about = profile.profile_summary(saved)
+    major = saved.major.slug if saved.major else None
     try:
-        return run_chat(conn, request, model, parser, today, profile=about)
+        return run_chat(conn, request, model, parser, today, profile=about, major=major)
     except AIUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
 

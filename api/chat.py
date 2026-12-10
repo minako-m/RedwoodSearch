@@ -9,7 +9,8 @@ Claude never decides whether a schedule is valid and never states course facts o
   other), never overlaps the plan already had. A failed check goes back to Claude as a tool error
   so it can try again, up to MAX_PROPOSAL_ATTEMPTS. The conflict checker (core/) decides that.
 - Times, units and instructors reach the student as cards built from database rows, not from
-  Claude's text; course codes in Claude's reply that aren't in the catalog are removed.
+  Claude's text; course codes in Claude's reply that aren't in the catalog are removed, except
+  ones the major-requirements tool showed it (from the database, maybe not offered this year).
 """
 
 import logging
@@ -35,6 +36,7 @@ from api.models import (
 )
 from api.nl_search import AIUnavailable, QueryParser, calendar_context, quarter_calendar, to_filters
 from api.queries import build_sections
+from api.requirements import RequirementsError, find_major, requirement_name, requirements_text
 from api.schedule import _busy, load_course_sections, load_sections, section_key
 from api.search import list_subjects, search_courses
 from core.schedule import check
@@ -111,6 +113,13 @@ contacts are below the calendar. Use them when the student says "my major", "bef
 or asks who to contact about registration; give contact details \
 exactly as written there and say where they came from. If the profile isn't filled in, suggest the \
 Profile tab.
+- Major requirements ("what do I need for my major?", "what counts as a Systems elective?"): \
+call get_major_requirements. Never describe requirements from memory. It uses the student's \
+profile major unless they name another; if their track matches a subplan it lists, ask again \
+with that subplan code. You can't tell which requirements the student has already done.
+- Classes for a requirement ("a class for my Writing in the Major", "Systems electives on \
+Tuesdays"): call search_courses with requirement set to that rule's number (from [R123], pass \
+123) and the rest of the request as usual.
 - Do both in one propose_changes call when the student asks for both ("remove X and add Y").
 - With check_conflicts true, only conflicts your change adds count; overlaps already on the \
 calendar are the student's business. If it reports a problem, fix it (another option, or another \
@@ -138,9 +147,37 @@ TOOLS: list[dict[str, Any]] = [
                 "request": {
                     "type": "string",
                     "description": "The search in plain English, standing alone.",
-                }
+                },
+                "requirement": {
+                    "type": ["integer", "null"],
+                    "description": "Only courses that count toward this major requirement: the "
+                    "number of a rule from get_major_requirements ([R123] -> 123). Else null.",
+                },
             },
-            "required": ["request"],
+            "required": ["request", "requirement"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "get_major_requirements",
+        "description": "A major's requirements from the Stanford Bulletin: each rule with its id "
+        "and courses. Lists the subplans (tracks) unless one is asked for.",
+        "strict": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "major": {
+                    "type": ["string", "null"],
+                    "description": 'null for the student\'s profile major, else e.g. "Psychology" '
+                    'or "Computer Science BS".',
+                },
+                "subplan": {
+                    "type": ["string", "null"],
+                    "description": 'A subplan code from an earlier result (e.g. "CSBS6"), '
+                    '"honors", or null.',
+                },
+            },
+            "required": ["major", "subplan"],
             "additionalProperties": False,
         },
     },
@@ -245,10 +282,12 @@ class Session:
     parser: QueryParser
     today: date
     terms: dict[str, str]  # quarter -> term name
+    major: str | None = None  # the student's profile major (a majors.slug), from the database
     search: NLSearchResponse | None = None
     proposal: Proposal | None = None
     failed_proposals: int = 0
     tool_log: list[str] = field(default_factory=list)
+    requirement_courses: set[str] = field(default_factory=set)  # shown by get_major_requirements
 
     def plan_in(self, quarter: str) -> list[SectionRef]:
         term = self.terms.get(quarter)
@@ -356,11 +395,23 @@ def tool_search_courses(session: Session, args: dict[str, Any]) -> str:
     request = str(args.get("request", "")).strip()[:500]
     if not request:
         raise ToolError("Give a search request.")
+    requirement = args.get("requirement")
+    counts_toward = None
+    if requirement is not None:
+        counts_toward = requirement_name(session.conn, int(requirement))
+        if counts_toward is None:
+            raise ToolError(
+                f"No requirement {requirement}; use a number from get_major_requirements."
+            )
     context = calendar_context(quarter_calendar(session.conn), session.today)
     filters = to_filters(session.parser.parse(request, context), set(list_subjects(session.conn)))
+    if requirement is not None:
+        filters = filters.model_copy(update={"requirement": int(requirement)})
     results = search_courses(session.conn, SearchRequest(filters=filters, page=1, page_size=10))
     session.search = NLSearchResponse(question=request, filters=filters, results=results)
     applied = _describe_filters(filters)
+    if counts_toward:
+        applied += f"; counts toward {counts_toward}"
     if results.total == 0:
         return f"Searched with: {applied}. No courses match."
     top = "\n".join(
@@ -543,12 +594,29 @@ def tool_propose_changes(session: Session, args: dict[str, Any]) -> str:
     return "Proposal ready; the student sees an Apply button."
 
 
+def tool_get_major_requirements(session: Session, args: dict[str, Any]) -> str:
+    named = str(args.get("major") or "").strip()[:100]
+    try:
+        slug = find_major(session.conn, named) if named else session.major
+        if slug is None:
+            raise ToolError(
+                "The student hasn't picked a major in the Profile tab; ask which major, or "
+                "suggest the Profile tab."
+            )
+        text, courses = requirements_text(session.conn, slug, args.get("subplan"))
+    except RequirementsError as e:
+        raise ToolError(str(e)) from e
+    session.requirement_courses |= courses
+    return text
+
+
 class ToolError(Exception):
     """Goes back to Claude as an error tool result, so it can fix the call."""
 
 
 TOOL_HANDLERS: dict[str, Callable[[Session, dict[str, Any]], str]] = {
     "search_courses": tool_search_courses,
+    "get_major_requirements": tool_get_major_requirements,
     "get_course_sections": tool_get_course_sections,
     "find_sections_that_fit": tool_find_sections_that_fit,
     "propose_changes": tool_propose_changes,
@@ -561,14 +629,18 @@ TOOL_HANDLERS: dict[str, Callable[[Session, dict[str, Any]], str]] = {
 _MENTION = re.compile(r"\b([A-Z][A-Z&]{1,9}) ?(\d{1,4}[A-Z]{0,4})\b")
 
 
-def strip_unknown_courses(conn: psycopg.Connection, text: str, student_said: str = "") -> str:
+def strip_unknown_courses(
+    conn: psycopg.Connection, text: str, student_said: str = "", allowed: set[str] | None = None
+) -> str:
     """Remove course codes the catalog doesn't have, so made-up courses never reach the student.
 
     Codes the student typed themselves ("add CS 999") are left alone: echoing them back isn't the AI
     inventing a course, and "CS 999 isn't in the catalog" reads better than "(unknown course)".
+    So are `allowed` codes ("CS 257"): ones a tool showed from the database's major requirements.
     """
     subjects = set(list_subjects(conn))
     typed = {(s.upper(), c.upper()) for s, c in _MENTION.findall(student_said.upper())}
+    typed |= {(s, c) for s, _, c in (name.partition(" ") for name in allowed or set())}
     found = _MENTION.findall(text)
     mentioned = {(s, c) for s, c in found if s in subjects and (s, c) not in typed}
     if not mentioned:
@@ -599,9 +671,12 @@ def run_chat(
     parser: QueryParser,
     today: date,
     profile: str = "",  # the student's profile summary (api.profile.profile_summary)
+    major: str | None = None,  # the student's profile major (a majors.slug)
 ) -> ChatResponse:
     terms = {q: name for name, q in conn.execute("SELECT name, quarter FROM terms")}
-    session = Session(conn=conn, request=request, parser=parser, today=today, terms=terms)
+    session = Session(
+        conn=conn, request=request, parser=parser, today=today, terms=terms, major=major
+    )
     system = [{"type": "text", "text": INSTRUCTIONS, "cache_control": {"type": "ephemeral"}}]
 
     messages: list[dict[str, Any]] = []
@@ -666,7 +741,7 @@ def run_chat(
         )
     log.info("AI chat tools: %s", session.tool_log)
     return ChatResponse(
-        reply=strip_unknown_courses(conn, reply, request.message),
+        reply=strip_unknown_courses(conn, reply, request.message, session.requirement_courses),
         search=session.search,
         proposal=session.proposal,
     )
