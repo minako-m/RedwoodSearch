@@ -1,6 +1,9 @@
 # RedwoodSearch
 AI Assistant for Stanford's ExploreCourses and other course search flow, and aggregator of other data
 
+**Live site:** https://redwoodsearch.onrender.com (sign in with a stanford.edu Google account; the free
+server sleeps when idle, so the first load can take about a minute)
+
 ## Local setup
 
 Requires [uv](https://docs.astral.sh/uv/), Node 22+ with pnpm, and Docker.
